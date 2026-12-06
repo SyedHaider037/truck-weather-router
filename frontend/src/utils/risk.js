@@ -26,3 +26,6 @@ export function levelShares(milesByLevel) {
 
 // A notice about No Travel is a danger; anything else (fewer routes, the backup router) is a warning.
 export const noticeKind = (text) => (text.includes('No Travel') ? 'danger' : 'warning')
+
+// The heatmap level of cell `index` at hour `hour` (0-48): one digit per hour in the API's levels strings.
+export const levelAt = (heatmap, index, hour) => Number(heatmap.levels[index][hour])

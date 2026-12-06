@@ -31,3 +31,7 @@ export function formatDuration(hours) {
   const m = minutes % 60
   return h ? `${h} h ${m} min` : `${m} min`
 }
+
+// The local time of heatmap hour `hour`, counted from the departure hour (`startIso`).
+export const hourLabel = (startIso, hour, timeZone) =>
+  formatLocal(new Date(Date.parse(startIso) + hour * 3600 * 1000).toISOString(), timeZone)

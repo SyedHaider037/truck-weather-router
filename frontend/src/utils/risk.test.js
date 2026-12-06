@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { LEVELS, levelColor, levelName, levelShares, noticeKind, routeColor } from './risk'
+import { LEVELS, levelAt, levelColor, levelName, levelShares, noticeKind, routeColor } from './risk'
 
 describe('risk levels', () => {
   it('names the five API levels in order', () => {
@@ -39,5 +39,14 @@ describe('noticeKind', () => {
   it('marks the No Travel warning as a danger', () => {
     expect(noticeKind('The recommended route still has No Travel miles.')).toBe('danger')
     expect(noticeKind('Only 2 distinct routes found.')).toBe('warning')
+  })
+})
+
+describe('levelAt', () => {
+  it('reads one digit per hour', () => {
+    const heatmap = { levels: ['0123401234', '4444444444'] }
+    expect(levelAt(heatmap, 0, 0)).toBe(0)
+    expect(levelAt(heatmap, 0, 3)).toBe(3)
+    expect(levelAt(heatmap, 1, 9)).toBe(4)
   })
 })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { defaultDeparture, formatDuration, formatLocal } from './time'
+import { defaultDeparture, formatDuration, formatLocal, hourLabel } from './time'
 
 describe('defaultDeparture', () => {
   it('is the next whole local hour as a datetime-local value', () => {
@@ -22,5 +22,12 @@ describe('formatDuration', () => {
     expect(formatDuration(4.62)).toBe('4 h 37 min')
     expect(formatDuration(0.5)).toBe('30 min')
     expect(formatDuration(18.999)).toBe('19 h 0 min')
+  })
+})
+
+describe('hourLabel', () => {
+  it('counts hours from the departure hour', () => {
+    expect(hourLabel('2026-12-08T18:00:00Z', 0)).toBe('Tue, Dec 8, 12:00 CST')
+    expect(hourLabel('2026-12-08T18:00:00Z', 48)).toBe('Thu, Dec 10, 12:00 CST')
   })
 })

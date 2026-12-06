@@ -1,10 +1,12 @@
 import { useState } from 'react'
 
+import HeatmapPanel from './components/HeatmapPanel'
 import Notices from './components/Notices'
 import RouteCards from './components/RouteCards'
 import RouteMap from './components/RouteMap'
 import SearchForm from './components/SearchForm'
 import { buildSearchBody, searchRoutes } from './utils/api'
+import { createHourStore } from './utils/hourStore'
 
 const NO_ROUTES = []
 
@@ -13,6 +15,8 @@ export default function App() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
   const [selectedId, setSelectedId] = useState(null)
+  const [hourStore, setHourStore] = useState(() => createHourStore())
+  const [searchCount, setSearchCount] = useState(0) // remounts the slider panel, so its hour resets too
 
   const routes = result?.routes ?? NO_ROUTES
 
@@ -22,6 +26,8 @@ export default function App() {
     try {
       const data = await searchRoutes(buildSearchBody(form))
       setResult(data)
+      setHourStore(createHourStore()) // every search starts at the departure hour
+      setSearchCount((n) => n + 1)
       setSelectedId(data.summary.recommended_route_id)
     } catch (err) {
       setError(err.message)
@@ -55,7 +61,14 @@ export default function App() {
         )}
       </aside>
       <main className="main">
-        <RouteMap routes={routes} recommendedId={result?.summary.recommended_route_id} selectedId={selectedId} />
+        <RouteMap
+          routes={routes}
+          recommendedId={result?.summary.recommended_route_id}
+          selectedId={selectedId}
+          heatmap={result?.heatmap}
+          hourStore={hourStore}
+        />
+        {result && <HeatmapPanel key={searchCount} heatmap={result.heatmap} hourStore={hourStore} />}
       </main>
     </div>
   )

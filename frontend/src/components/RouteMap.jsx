@@ -4,6 +4,7 @@ import { CircleMarker, MapContainer, Polyline, Popup, TileLayer, useMap } from '
 import { decodePolyline } from '../utils/polyline'
 import { LEVELS, levelColor, levelName, routeColor } from '../utils/risk'
 import { formatLocal } from '../utils/time'
+import HeatmapLayer from './HeatmapLayer'
 
 const USA_CENTER = [39.5, -98.35]
 
@@ -66,7 +67,7 @@ function Legend({ routes, recommendedId }) {
 }
 
 // Routes and checkpoints share Leaflet's canvas (preferCanvas), so a long trip with hundreds of checkpoints stays fast.
-function RouteMap({ routes, recommendedId, selectedId, children }) {
+function RouteMap({ routes, recommendedId, selectedId, heatmap, hourStore }) {
   const lines = useMemo(() => routes.map((route) => decodePolyline(route.geometry)), [routes])
   // The selected route is drawn last, so it is on top.
   const order = routes.map((_, i) => i).sort((a, b) => (routes[a].id === selectedId) - (routes[b].id === selectedId))
@@ -78,7 +79,7 @@ function RouteMap({ routes, recommendedId, selectedId, children }) {
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         />
-        {children}
+        <HeatmapLayer heatmap={heatmap} hourStore={hourStore} />
         {order.map((i) => (
           <Polyline
             key={routes[i].id}
