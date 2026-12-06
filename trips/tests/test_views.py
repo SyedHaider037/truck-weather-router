@@ -129,3 +129,13 @@ def test_the_last_allowed_departure_is_48_hours_before_the_forecast_end():
         assert post(body(departure=last.isoformat())).status_code == 200
         late = post(body(departure=(last + timedelta(minutes=1)).isoformat()))
     assert late.json()["error"]["code"] == "DEPARTURE_OUT_OF_RANGE"
+
+
+def test_a_big_answer_is_gzipped_when_the_browser_accepts_it():
+    big = {"summary": {}, "routes": [{"geometry": "a" * 5000}]}
+    with mock.patch.object(views, "_check_departure"), mock.patch.object(views, "search", return_value=big):
+        zipped = post(body(), HTTP_ACCEPT_ENCODING="gzip")
+        plain = post(body())
+    assert zipped.status_code == 200 and zipped["Content-Encoding"] == "gzip"
+    assert len(zipped.content) < len(plain.content) / 10
+    assert not plain.has_header("Content-Encoding")
