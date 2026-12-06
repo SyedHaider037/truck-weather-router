@@ -119,3 +119,13 @@ def test_weather_busy_says_when_to_retry():
 def test_only_post_is_allowed():
     response = APIClient().get(URL)
     assert response.status_code == 405 and response.json()["error"]["code"] == "METHOD_NOT_ALLOWED"
+
+
+def test_the_last_allowed_departure_is_48_hours_before_the_forecast_end():
+    from trips.search import forecast_end
+
+    last = forecast_end(datetime.now(UTC)) - timedelta(hours=48)
+    with mock.patch.object(views, "search", return_value={}):
+        assert post(body(departure=last.isoformat())).status_code == 200
+        late = post(body(departure=(last + timedelta(minutes=1)).isoformat()))
+    assert late.json()["error"]["code"] == "DEPARTURE_OUT_OF_RANGE"
