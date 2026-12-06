@@ -24,7 +24,7 @@ function CheckpointPopup({ route, checkpoint: c }) {
         <strong>
           {route.label} · mile {c.mile}
         </strong>
-        <span className="level-tag" style={{ background: levelColor(c.level) }}>
+        <span className="level-tag" style={{ background: levelColor(c.level), color: LEVELS[c.level]?.text }}>
           {levelName(c.level)}
         </span>
         <dl>

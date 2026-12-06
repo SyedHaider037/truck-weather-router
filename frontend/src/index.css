@@ -10,6 +10,8 @@
   --line: #d9dee4;
   --bg: #f4f6f8;
   --accent: #1864ab;
+  --recommended: #2f7d3b; /* white text on it: 5.1:1 */
+  --faint-text: #687280; /* zero rows: 4.9:1 on white, 4.7:1 on the hover background */
 }
 
 body {
@@ -259,10 +261,8 @@ h1 {
   display: inline-block;
   padding: 0.05rem 0.45rem;
   border-radius: 10px;
-  color: #fff;
   font-size: 0.75rem;
   font-weight: 600;
-  text-shadow: 0 0 2px rgba(0, 0, 0, 0.5);
 }
 
 .banner-warning {
@@ -353,7 +353,7 @@ h1 {
   margin-left: auto;
   padding: 0.1rem 0.5rem;
   border-radius: 10px;
-  background: #2f9e44;
+  background: var(--recommended);
   color: #fff;
   font-size: 0.75rem;
   font-weight: 600;
@@ -388,7 +388,7 @@ h1 {
 }
 
 .level-miles .zero {
-  color: #98a2ad;
+  color: var(--faint-text);
 }
 
 .avg-risk {
