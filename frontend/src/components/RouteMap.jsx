@@ -69,7 +69,8 @@ function Legend({ routes, recommendedId }) {
 // Routes and checkpoints share Leaflet's canvas (preferCanvas), so a long trip with hundreds of checkpoints stays fast.
 function RouteMap({ routes, recommendedId, selectedId, heatmap, hourStore }) {
   const lines = useMemo(() => routes.map((route) => decodePolyline(route.geometry)), [routes])
-  // The selected route is drawn last, so it is on top.
+  // The selected route is drawn last, so it is on top. Canvas draws layers in the order they were added, so the
+  // keys below change with the selection: the newly selected route's layers are added again, after the others.
   const order = routes.map((_, i) => i).sort((a, b) => (routes[a].id === selectedId) - (routes[b].id === selectedId))
 
   return (
@@ -82,7 +83,7 @@ function RouteMap({ routes, recommendedId, selectedId, heatmap, hourStore }) {
         <HeatmapLayer heatmap={heatmap} hourStore={hourStore} />
         {order.map((i) => (
           <Polyline
-            key={routes[i].id}
+            key={`${routes[i].id}-${routes[i].id === selectedId}`}
             positions={lines[i]}
             pathOptions={{
               color: routeColor(i),
@@ -96,7 +97,7 @@ function RouteMap({ routes, recommendedId, selectedId, heatmap, hourStore }) {
           const selected = route.id === selectedId
           return route.checkpoints.map((c) => (
             <CircleMarker
-              key={`${route.id}-${c.mile}`}
+              key={`${route.id}-${selected}-${c.mile}`}
               center={[c.lat, c.lng]}
               radius={selected ? 7 : 4}
               pathOptions={{ color: '#fff', weight: 1.5, fillColor: levelColor(c.level), fillOpacity: selected ? 1 : 0.6 }}
