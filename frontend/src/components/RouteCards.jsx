@@ -1,3 +1,4 @@
+import { RANKING_ORDER, rankingReason } from '../utils/ranking'
 import { LEVEL_KEYS, dotStyle, levelColor, levelName, levelShares, routeColor } from '../utils/risk'
 import { formatDuration, formatLocal } from '../utils/time'
 
@@ -48,6 +49,11 @@ export default function RouteCards({ routes, recommendedId, selectedId, onSelect
                 ))}
               </span>
               <span className="avg-risk">Average risk {route.average_risk.toFixed(2)} (0 Low – 4 No Travel)</span>
+              {recommended && (
+                <span className="why">
+                  {RANKING_ORDER} {rankingReason(routes)}
+                </span>
+              )}
             </button>
           </li>
         )

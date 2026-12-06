@@ -40,7 +40,9 @@ export default function HeatmapPanel({ heatmap, hourStore }) {
             </span>
           ))}
         </span>
-        <span className="hint">Risk at that hour for your load. Hour 0 is the departure hour.</span>
+        <span className="hint">
+          Squares: risk at the slider hour (hour 0 is departure). Dots: risk when the truck gets there.
+        </span>
       </div>
     </section>
   )

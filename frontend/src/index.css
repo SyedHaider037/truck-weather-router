@@ -396,6 +396,12 @@ h1 {
   font-size: 0.8rem;
 }
 
+.why {
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.8rem;
+}
+
 /* Heatmap slider panel, under the map */
 .heatmap-panel {
   display: flex;
