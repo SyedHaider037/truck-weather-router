@@ -144,3 +144,36 @@ def test_a_north_south_trip_is_labelled_east_and_west():
     with mock.patch.object(routing, "ors_routes", side_effect=straight):
         result = find_routes(Location("S", 30.0, -95.0), Location("N", 35.0, -95.0))
     assert [r.label for r in result.routes] == ["Direct", "Via west", "Via east"]
+
+
+def out_and_back(points):
+    """A fake route that drives out to the via point and back to the direct line before going on."""
+    a, via, b = points
+    mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+    return [route([a, mid, via, mid, b])]
+
+
+def test_a_via_route_that_doubles_back_is_retried_at_5_percent():
+    asked = []
+
+    def ors(points, alternatives=False):
+        asked.append(points)
+        if len(points) == 3 and len(asked) == 2:  # the first via route drives out and back
+            return out_and_back(points)
+        return straight(points)
+
+    with mock.patch.object(routing, "ors_routes", side_effect=ors):
+        result = find_routes(EAST, WEST)
+    assert len(asked) == 4 and len(result.routes) == 3
+
+
+def test_a_via_route_that_doubles_back_twice_is_dropped():
+    def ors(points, alternatives=False):
+        if len(points) == 3 and points[1][0] > 30:  # every northern via route drives out and back
+            return out_and_back(points)
+        return straight(points)
+
+    with mock.patch.object(routing, "ors_routes", side_effect=ors):
+        result = find_routes(EAST, WEST)
+    assert [r.label for r in result.routes] == ["Direct", "Via south"]
+    assert result.notices == ["Only 2 distinct routes found."]

@@ -68,3 +68,13 @@ def test_overlap_share():
     assert geo.overlap_share(line, [(p[0] + 0.1, p[1]) for p in line]) == 0.0  # ~7 miles apart
     half = [(30.0, -100.0), (30.0, -99.0), (29.0, -98.0)]  # same first leg, then a different road
     assert 0.3 < geo.overlap_share(half, line) < 0.7
+
+
+def test_doubled_back_share():
+    straight = [(30.0, -100.0), (30.0, -98.0)]
+    assert geo.doubled_back_share(straight) == 0.0
+    # 48 miles east, a 14-mile spur north and back, 48 miles east: 28 of 124 miles (0.22) run twice.
+    spur = [(30.0, -100.0), (30.0, -99.2), (30.2, -99.2), (30.0, -99.2), (30.0, -98.4)]
+    assert 0.15 < geo.doubled_back_share(spur) < 0.25
+    # A wide V through a via point does not double back.
+    assert geo.doubled_back_share([(30.0, -100.0), (30.5, -99.0), (30.0, -98.0)]) == 0.0

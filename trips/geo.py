@@ -113,23 +113,47 @@ def side_label(start: Point, finish: Point, via: Point) -> str:
     return "Via east" if xv > (xa + xb) / 2 else "Via west"
 
 
-def overlap_share(candidate: list[Point], other: list[Point], samples: int = 100) -> float:
+def _near_index(points: list[Point]) -> dict[tuple[int, int], list[tuple[Point, float]]]:
     """
-    Share of `samples` evenly spaced candidate points that lie within 1 km of the other line. The other line is
-    sampled every 0.25 mile (at most 0.125 mile off its true course) and bucketed by 0.05 degree, so each check
-    only looks at nearby points.
+    The line sampled every 0.25 mile (at most 0.125 mile off its true course), each sample with its mile, bucketed
+    by 0.05 degree so a "within 1 km" check only looks at nearby samples.
     """
+    buckets: dict[tuple[int, int], list[tuple[Point, float]]] = {}
+    for k, p in enumerate(sample_every(points, 0.25)):
+        buckets.setdefault(_bucket(p), []).append((p, k * 0.25))
+    return buckets
+
+
+def _bucket(p: Point) -> tuple[int, int]:
     cell = 0.05  # > 1 km in longitude up to ~79 degrees north
-    buckets: dict[tuple[int, int], list[Point]] = {}
-    for p in sample_every(other, 0.25):
-        buckets.setdefault((math.floor(p[0] / cell), math.floor(p[1] / cell)), []).append(p)
+    return math.floor(p[0] / cell), math.floor(p[1] / cell)
 
-    def near(p: Point) -> bool:
-        i, j = math.floor(p[0] / cell), math.floor(p[1] / cell)
-        return any(
-            haversine_miles(p, q) <= ONE_KM_IN_MILES
-            for di in (-1, 0, 1) for dj in (-1, 0, 1) for q in buckets.get((i + di, j + dj), ())
-        )
 
+def _near(p: Point, index, mile_ok=lambda mile: True) -> bool:
+    i, j = _bucket(p)
+    return any(
+        haversine_miles(p, q) <= ONE_KM_IN_MILES and mile_ok(mile)
+        for di in (-1, 0, 1) for dj in (-1, 0, 1) for q, mile in index.get((i + di, j + dj), ())
+    )
+
+
+def overlap_share(candidate: list[Point], other: list[Point], samples: int = 100) -> float:
+    """Share of `samples` evenly spaced candidate points that lie within 1 km of the other line."""
+    index = _near_index(other)
     points = sample_n(candidate, samples)
-    return sum(near(p) for p in points) / len(points)
+    return sum(_near(p, index) for p in points) / len(points)
+
+
+def doubled_back_share(points: list[Point], samples: int = 100, gap_miles: float = 2.0) -> float:
+    """
+    Share of `samples` evenly spaced points that lie within 1 km of a part of the same line more than `gap_miles`
+    further along or back: a route that drives out to a point and returns the same way.
+    """
+    index = _near_index(points)
+    total = cumulative_miles(points)[-1]
+    probes = sample_n(points, samples)
+    hits = 0
+    for k, p in enumerate(probes):
+        at = total * k / (samples - 1)
+        hits += _near(p, index, lambda mile, at=at: abs(mile - at) > gap_miles)
+    return hits / samples

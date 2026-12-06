@@ -13,7 +13,15 @@ import requests
 from django.conf import settings
 from django.core.cache import cache
 
-from .geo import Point, decode_polyline, haversine_miles, overlap_share, side_label, via_point
+from .geo import (
+    Point,
+    decode_polyline,
+    doubled_back_share,
+    haversine_miles,
+    overlap_share,
+    side_label,
+    via_point,
+)
 
 ORS_API_BASE = "https://api.heigit.org"
 GEOCODE_URL = f"{ORS_API_BASE}/pelias/v1/search"
@@ -35,6 +43,9 @@ NATIVE_LIMIT_MILES = 100_000 / METERS_PER_MILE  # ORS gives native alternatives 
 VIA_FRACTIONS = (0.10, 0.05)  # via offset as a share of the direct route length; the second is the one retry
 MAX_DETOUR = 1.4  # a candidate longer than 1.4x the direct route is a silly detour
 MAX_OVERLAP = 0.9  # a candidate with more than 90 % of its points within 1 km of a kept route is the same road
+# A via point that snaps to a dead end gives a route that drives out and back the same way. More than 5 % of it
+# doubling back counts as a failed via point: retry closer, else drop it.
+MAX_DOUBLED_BACK = 0.05
 DIRECT, ALTERNATIVE = "Direct", "Alternative"
 
 # Fallback for routing only, when there is no ORS key or ORS times out, is over quota or fails with a 5xx. It is the
@@ -252,14 +263,18 @@ def _ors_candidates(a: Point, b: Point) -> list[Route]:
 
 
 def _via_route(a: Point, b: Point, direct: Route, side: int) -> Route | None:
-    """The route through a via point at 10 % of the direct length off the midpoint, or 5 % if ORS fails at 10 %."""
+    """
+    The route through a via point at 10 % of the direct length off the midpoint, or 5 % if ORS fails at 10 % or
+    the route doubles back on itself there.
+    """
     for fraction in VIA_FRACTIONS:
         via = via_point(a, b, fraction * direct.distance_miles, side)
         try:
             route = ors_routes([a, via, b])[0]
         except RoutingError:
             continue
-        return replace(route, label=side_label(a, b, via))
+        if doubled_back_share(route.points) <= MAX_DOUBLED_BACK:
+            return replace(route, label=side_label(a, b, via))
     return None
 
 
