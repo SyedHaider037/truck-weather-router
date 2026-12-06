@@ -70,6 +70,12 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": [],
     "UNAUTHENTICATED_USER": None,
     "EXCEPTION_HANDLER": "trips.api_errors.exception_handler",
+    # 6 searches a minute per visitor keep the free weather quota (600 points a minute) for everyone.
+    "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.AnonRateThrottle"],
+    "DEFAULT_THROTTLE_RATES": {"anon": "6/min"},
+    # shortcut: the visitor is REMOTE_ADDR, so X-Forwarded-For cannot be spoofed to dodge the limit; behind a
+    # reverse proxy every visitor shares the proxy's IP, so set NUM_PROXIES to the number of proxies there.
+    "NUM_PROXIES": 0,
 }
 
 LANGUAGE_CODE = "en-us"
