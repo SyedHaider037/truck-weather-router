@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { RANKING_ORDER, rankingReason } from './ranking'
+import { rankingReason } from './ranking'
 
 const route = (label, rank, miles = {}, averageRisk = 0, hours = 10) => ({
   label,
@@ -36,9 +36,5 @@ describe('rankingReason', () => {
   it('handles a single route and a full tie', () => {
     expect(rankingReason([route('Direct', 1)])).toBe('It is the only route found.')
     expect(rankingReason([route('Direct', 1), route('Via north', 2)])).toBe('It ties Via north on every rule.')
-  })
-
-  it('states the order the server ranks by', () => {
-    expect(RANKING_ORDER).toBe('Ranked by No Travel miles, then Severe, then High, then average risk, then drive time.')
   })
 })

@@ -69,11 +69,10 @@ export default function App() {
         )}
       </aside>
       <main className="main" aria-busy={loading}>
-        {loading && (
-          <div className="map-loading" role="status">
-            Finding routes… can take up to 15 seconds
-          </div>
-        )}
+        {/* The live region stays in the page so screen readers announce the text when it appears. */}
+        <div className="map-loading" role="status">
+          {loading && 'Finding routes… can take up to 15 seconds'}
+        </div>
         <RouteMap
           routes={routes}
           recommendedId={result?.summary.recommended_route_id}
