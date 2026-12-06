@@ -36,8 +36,10 @@ frontend/          Vite + React + react-leaflet; `npm run build` writes frontend
      by road, use the via method instead. The straight-line check only saves a call on long trips: the rule is
      still "direct route <= 100 km".
    - Otherwise (the via method): first the direct route, then one via route on each side. The via point sits on the
-     perpendicular through the midpoint of the straight line, at 10 % of the direct route length; on an error it is
-     retried once at 5 %. Distances are measured in a local flat projection, so "perpendicular" holds on the ground.
+     perpendicular through the midpoint of the straight line, at 10 % of the direct route length. It is retried once
+     at 5 % on an error, or when more than 5 % of the via route lies within 1 km of its own road 2+ miles away (a
+     via point that snapped to a dead end, so the route drives out and back); if that also fails, the side is
+     dropped. Distances are measured in a local flat projection, so "perpendicular" holds on the ground.
      The via point uses a 25 km snapping radius and the two ends use 5 km.
    - Filters: drop a candidate over 1.4x the direct length; drop one whose 100 sampled points are more than
      90 % within 1 km of an accepted route. Survivors keep their order (Direct first).
@@ -136,10 +138,15 @@ Errors use the shape `{"error": {"code": "...", "message": "..."}}`.
 | 504 | UPSTREAM_TIMEOUT | routing or weather timed out |
 | 500 | INTERNAL_ERROR | anything unexpected (logged) |
 
+## Responses
+
+GZipMiddleware compresses the JSON when the browser accepts it: Chicago to Dallas at a 10-mile interval goes from
+152 KB to 67 KB.
+
 ## Caching
 
-Django's local-memory cache. It is per process, so gunicorn runs 1 worker with threads, letting every request
-share it. It is lost on restart.
+Django's local-memory cache. It is per process, so the hosting plan runs gunicorn with 1 worker and threads,
+letting every request share it. It is lost on restart.
 
 | What | Key | Time |
 |---|---|---|
@@ -159,7 +166,7 @@ location counts as one call**: one 1,000-point request made the next request fai
 | Per search | ORS geocode | ORS directions | Open-Meteo points (= calls) |
 |---|---|---|---|
 | Short (<= 100 km) | 0-2 | 1 (up to 6 if ORS refuses alternatives) | ~30-80 |
-| Medium (Dallas-Houston) | 0-2 | 3 | ~120-180 |
+| Medium (Dallas-Houston) | 0-2 | 3-5 | ~120-180 |
 | Worst (New York-Los Angeles, 10 mi) | 0-2 | 5 (two retries) | uncapped ~1,000+, capped 250 |
 
 The uncapped worst case is too big: 3 routes x ~300 checkpoints at 10 mi is about 900 points before the corridor. A
@@ -173,7 +180,6 @@ worst-case searches a minute, 2,000/day is 400 a day.
 - Vite builds with `base: "/static/"` into `frontend/dist`. `STATICFILES_DIRS` includes `frontend/dist`, and
   WhiteNoise serves `/static/` after `collectstatic`.
 - `GET /` returns `frontend/dist/index.html`. `/api/...` is the API.
-- GZipMiddleware compresses the JSON (a coast-to-coast answer is roughly 0.5 MB raw).
 - Local development: `npm run dev` with a Vite proxy from `/api` to `127.0.0.1:8000`.
 - Render (one web service, no Docker): build `pip install -r requirements.txt && npm ci --prefix frontend &&
   npm run build --prefix frontend && python manage.py collectstatic --noinput`; start
@@ -184,14 +190,14 @@ worst-case searches a minute, 2,000/day is 400 a day.
 
 | Component | Job |
 |---|---|
-| `App` | holds the search result, calls the API, shows errors and notices |
+| `App` | holds the search result, the selected route and the hour store; calls the API and shows errors |
 | `SearchForm` | origin, destination, departure (`datetime-local`, sent as `toISOString()` of the chosen date, so daylight saving is right), load, interval |
-| `RouteMap` | react-leaflet map: route lines (recommended on top, thicker) and checkpoint circle markers coloured by level with a popup, on a canvas renderer |
-| `HeatmapPanel` | owns the slider hour, so a slider move re-renders only `HourSlider` and `HeatmapLayer` |
-| `HeatmapLayer` | one rectangle per corridor cell, created once per search in its own pane and canvas below the routes, `interactive: false`; the slider only changes fill colours |
-| `HourSlider` | 0-48 h; shows the hour as a local date and time |
-| `RouteSummary` | one card per route: miles, drive time, arrival, miles by level, average risk, rank, recommended badge |
-| `utils/` | API call and error text, polyline decode, level colours and names, time formatting (unit tested) |
+| `Notices` | the API's notices; the No Travel warning in red |
+| `RouteCards` | one card per route, best rank first: miles, drive time, arrival, a risk bar, miles by level, average risk, rank, Recommended badge; a click selects the route |
+| `RouteMap` | react-leaflet map on a canvas renderer: route lines (recommended thicker, selected on top), checkpoint circle markers coloured by level with a popup, a legend |
+| `HeatmapLayer` | one rectangle per corridor cell, created once per search in its own pane and canvas below the routes, `interactive: false`; it listens to the hour store and only changes fill colours |
+| `HeatmapPanel` | the 0-48 h slider with the hour as a local date and time, and the colour legend; it owns the hour, so a move re-renders only this panel |
+| `utils/` | API call and error text, polyline decode, level colours and names, time formatting, the hour store (unit tested with Vitest; lint is oxlint) |
 
 **Heatmap drawing method:** canvas rectangles. The heatmap shows 5 risk levels in fixed cells, so blurred "heat"
 plugins would smear the levels and add a dependency. With at most 250 cells on their own canvas (separate from the
