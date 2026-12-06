@@ -45,8 +45,8 @@ frontend/          Vite + React + react-leaflet; `npm run build` writes frontend
      90 % within 1 km of an accepted route. Survivors keep their order (Direct first).
    - Labels: Direct, then Via north / Via south (Via east / Via west when the trip runs mostly north-south). Native
      alternatives are labelled Alternative 1 / 2.
-   - Fallback: no ORS key, a timeout, a 5xx or a 429 on the direct call means the OSRM demo (`alternatives=true`,
-     car profile, `alternatives=3`) supplies all routes, and `route_provider` = `osrm-demo`. A failed via call only drops that
+   - Fallback: no ORS key, a timeout, a 5xx or a 429 on the direct call means the OSRM demo (car profile,
+     `alternatives=3`) supplies all routes, and `route_provider` = `osrm-demo`. A failed via call only drops that
      candidate.
 4. Departure + longest drive time must also end inside the forecast; otherwise `DEPARTURE_OUT_OF_RANGE`.
 5. `checkpoints` places points at mile 0, at every interval strictly below the total minus 0.05 mi (so there is no
