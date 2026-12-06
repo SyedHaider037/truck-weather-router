@@ -273,7 +273,8 @@ def _via_routes(a: Point, b: Point, direct: Route, budget: int) -> list[Route]:
     Up to 2 routes through via points left and right of the straight line, tried in VIA_TRIES order within
     `budget` ORS calls. Each wave asks two via points in parallel: the next one for each side still without a
     route, else that side's next two. Answers are judged in that order, so the result does not depend on which
-    call returns first. A route is kept only if it passes the same rules as before: at most 1.4x the direct length, at most 5 % doubled back, at most 90 % on a kept road.
+    call returns first. A route is kept only if it passes the same rules as before: at most 1.4x the direct
+    length, at most 5 % doubled back, at most 90 % on a kept road.
     """
     kept, sides_done = [direct], set()
     tries = [(side, along, share) for along, share in VIA_TRIES for side in (1, -1)]
