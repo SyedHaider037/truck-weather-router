@@ -33,3 +33,22 @@ def ors_route(points, miles, hours):
 
 def ors_body(*routes):
     return {"routes": list(routes)}
+
+
+def open_meteo_reply(data, weather=lambda lat, lng, hour: (10.0, 0.0, 0.0, 0.0)):
+    """A fake Open-Meteo answer for the POSTed `data`: `weather(lat, lng, hour)` gives (wind, rain, showers, snow)."""
+    from datetime import datetime, timedelta
+
+    lats = [float(v) for v in data["latitude"].split(",")]
+    lngs = [float(v) for v in data["longitude"].split(",")]
+    start, end = (datetime.strptime(data[k], "%Y-%m-%dT%H:%M") for k in ("start_hour", "end_hour"))
+    hours = [start + timedelta(hours=h) for h in range(int((end - start).total_seconds() // 3600) + 1)]
+    locations = []
+    for lat, lng in zip(lats, lngs, strict=True):
+        values = [weather(lat, lng, hour) for hour in hours]
+        locations.append({"hourly": {
+            "time": [h.strftime("%Y-%m-%dT%H:%M") for h in hours],
+            "wind_speed_10m": [v[0] for v in values], "rain": [v[1] for v in values],
+            "showers": [v[2] for v in values], "snowfall": [v[3] for v in values],
+        }})
+    return reply(body=locations if len(locations) > 1 else locations[0])
