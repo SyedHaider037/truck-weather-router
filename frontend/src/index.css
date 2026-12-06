@@ -4,9 +4,164 @@
   box-sizing: border-box;
 }
 
+:root {
+  --text: #1f2933;
+  --muted: #5f6b7a;
+  --line: #d9dee4;
+  --bg: #f4f6f8;
+  --accent: #1864ab;
+}
+
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  color: #1f2933;
-  background: #f4f6f8;
+  font: 15px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.3rem;
+}
+
+.subtitle,
+.hint {
+  margin: 0.25rem 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+/* Layout: a sidebar and the map; stacked on narrow screens. */
+.app {
+  display: grid;
+  grid-template-columns: minmax(320px, 400px) 1fr;
+  height: 100vh;
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.25rem;
+  overflow-y: auto;
+  background: #fff;
+  border-right: 1px solid var(--line);
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+@media (max-width: 860px) {
+  .app {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+
+  .sidebar {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .main {
+    height: 80vh;
+  }
+}
+
+/* Search form */
+.search-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.search-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.search-form input {
+  font: inherit;
+  font-weight: 400;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.search-form input:focus-visible,
+.search-form button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.interval {
+  display: flex;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.interval legend {
+  margin-bottom: 0.25rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.search-form .interval label {
+  flex: 1;
+  flex-direction: row;
+  justify-content: center;
+  padding: 0.45rem 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.search-form .interval label.selected {
+  border-color: var(--accent);
+  background: #e7f0fa;
+  color: var(--accent);
+}
+
+.interval input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+}
+
+.search-form button {
+  font: inherit;
+  font-weight: 600;
+  padding: 0.65rem;
+  border: 0;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+}
+
+.search-form button:disabled {
+  background: #7a9cc0;
+  cursor: progress;
+}
+
+/* Banners */
+.banner {
+  padding: 0.6rem 0.8rem;
+  border-radius: 6px;
+  font-size: 0.9rem;
+}
+
+.banner-error {
+  background: #fdecec;
+  border: 1px solid #f3b4b4;
+  color: #8a1c1c;
 }
