@@ -1,6 +1,6 @@
 // Google encoded polyline (precision 5), as the API sends route lines, to [lat, lng] pairs for Leaflet.
-export function decodePolyline(encoded, precision = 5) {
-  const factor = 10 ** precision
+export function decodePolyline(encoded) {
+  const factor = 1e5
   const points = []
   let index = 0
   let lat = 0
