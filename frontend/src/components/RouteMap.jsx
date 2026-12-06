@@ -6,7 +6,10 @@ import { LEVELS, RING_COLOR, dotStyle, hasRing, levelColor, levelName, routeColo
 import { formatLocal } from '../utils/time'
 import HeatmapLayer from './HeatmapLayer'
 
-const USA_CENTER = [39.5, -98.35]
+const LOWER_48 = [
+  [24.4, -124.8],
+  [49.4, -66.9],
+]
 
 function FitToRoutes({ lines }) {
   const map = useMap()
@@ -75,7 +78,7 @@ function RouteMap({ routes, recommendedId, selectedId, heatmap, hourStore }) {
 
   return (
     <div className="map-wrap">
-      <MapContainer center={USA_CENTER} zoom={4} preferCanvas className="map">
+      <MapContainer bounds={LOWER_48} preferCanvas className="map">
         <TileLayer
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
