@@ -1,12 +1,52 @@
 """Django settings for the weather-aware truck routing API."""
 
+import os
 from pathlib import Path
 
-BASE_DIR = Path(__file__).resolve().parent.parent
+from django.core.exceptions import ImproperlyConfigured
+from dotenv import load_dotenv
 
-DEBUG = True
-SECRET_KEY = "django-insecure-scaffold-only"
-ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
+BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / ".env")  # real environment variables win over .env
+
+
+def env_bool(name: str, default: bool) -> bool:
+    raw = os.environ.get(name, "").strip().lower()
+    if not raw:
+        return default
+    if raw in ("1", "true", "yes", "on"):
+        return True
+    if raw in ("0", "false", "no", "off"):
+        return False
+    raise ImproperlyConfigured(f"{name} must be true or false, got {raw!r}.")
+
+
+def env_positive_float(name: str, default: float) -> float:
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return default
+    try:
+        value = float(raw)
+    except ValueError:
+        value = float("nan")
+    if not value > 0:  # also rejects NaN
+        raise ImproperlyConfigured(f"{name} must be a positive number, got {raw!r}.")
+    return value
+
+
+DEBUG = env_bool("DJANGO_DEBUG", False)
+
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
+if not SECRET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured("DJANGO_SECRET_KEY is required when DJANGO_DEBUG is off.")
+    SECRET_KEY = "django-insecure-local-debug-only"
+
+ALLOWED_HOSTS = [h.strip() for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if h.strip()]
+
+# OpenRouteService. A missing key fails only the requests that need it (routing falls back to OSRM), not startup.
+ORS_API_KEY = os.environ.get("ORS_API_KEY", "")
+ORS_TIMEOUT_SECONDS = env_positive_float("ORS_TIMEOUT_SECONDS", 15)
 
 # No admin, auth, sessions or models: the API is stateless.
 INSTALLED_APPS = [
