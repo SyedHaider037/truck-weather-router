@@ -31,11 +31,11 @@ function CheckpointPopup({ route, checkpoint: c }) {
           <dt>ETA</dt>
           <dd>{formatLocal(c.eta_utc)}</dd>
           <dt>Wind</dt>
-          <dd>{c.wind_mph} mph</dd>
+          <dd>{c.wind_mph.toFixed(2)} mph</dd>
           <dt>Rain</dt>
-          <dd>{c.rain_in_hr} in/hr</dd>
+          <dd>{c.rain_in_hr.toFixed(2)} in/hr</dd>
           <dt>Snow</dt>
-          <dd>{c.snow_in_hr} in/hr</dd>
+          <dd>{c.snow_in_hr.toFixed(2)} in/hr</dd>
           <dt>Forecast</dt>
           <dd>{formatLocal(c.forecast_hour_utc)}</dd>
         </dl>
