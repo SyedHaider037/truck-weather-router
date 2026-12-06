@@ -6,13 +6,33 @@ for the whole search, the finest that keeps the count within the free-quota cap 
 from __future__ import annotations
 
 import math
+from datetime import UTC, datetime, timedelta
+
+import requests
 
 from .geo import Point, sample_every
 
 GRID_STEPS = (0.1, 0.25, 0.5, 1.0)  # degrees: ~7, ~17, ~35 and ~69 miles of latitude
 MAX_POINTS = 250  # Open-Meteo allows 600 calls a minute; this leaves room for 2 searches
 
+OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
+TIMEOUT_SECONDS = 20  # one request for up to 250 points takes a few seconds
+HOUR_FORMAT = "%Y-%m-%dT%H:%M"
+
 Cell = tuple[float, float]  # the cell's centre (lat, lng)
+Hourly = dict[datetime, tuple[float, float, float]]  # UTC hour -> (wind mph, rain in/hr, snow in/hr)
+
+
+class WeatherError(RuntimeError):
+    pass
+
+
+class WeatherBusy(WeatherError):
+    """Open-Meteo's per-minute limit is used up."""
+
+
+class WeatherTimeout(WeatherError):
+    pass
 
 
 def cell_of(point: Point, step: float) -> Cell:
@@ -32,3 +52,55 @@ def corridor_cells(lines: list[list[Point]], points: list[Point]) -> tuple[float
             break
     # shortcut: at 1.0 degree even 3 coast-to-coast routes stay near 200 cells; a bigger step if that ever fails
     return step, cells
+
+
+def fetch(cells: list[Cell], start_hour: datetime, end_hour: datetime) -> dict[Cell, Hourly]:
+    """
+    Hourly forecast for every cell from `start_hour` to `end_hour` (UTC, both included), in ONE request. POST,
+    because a GET URL for a few hundred points is refused (414).
+    """
+    params = {
+        "latitude": ",".join(f"{lat:g}" for lat, _ in cells),
+        "longitude": ",".join(f"{lng:g}" for _, lng in cells),
+        "hourly": "wind_speed_10m,rain,showers,snowfall",  # sustained wind at 10 m, not gusts
+        "wind_speed_unit": "mph",
+        "precipitation_unit": "inch",  # rain and snowfall both in inches (snowfall would be cm otherwise)
+        "timezone": "GMT",
+        "start_hour": start_hour.astimezone(UTC).strftime(HOUR_FORMAT),
+        "end_hour": end_hour.astimezone(UTC).strftime(HOUR_FORMAT),
+    }
+    try:
+        resp = requests.post(OPEN_METEO_URL, data=params, timeout=TIMEOUT_SECONDS)
+    except requests.Timeout as exc:
+        raise WeatherTimeout("The weather service timed out.") from exc
+    except requests.RequestException as exc:
+        raise WeatherError(f"Weather request failed: {exc.__class__.__name__}.") from exc
+    if resp.status_code == 429:
+        raise WeatherBusy("The weather service's per-minute limit is used up.")
+    try:
+        body = resp.json()
+    except ValueError:
+        body = None
+    if resp.status_code != 200:
+        reason = body.get("reason") if isinstance(body, dict) else None
+        raise WeatherError(f"Weather service returned HTTP {resp.status_code}: {reason or 'no reason given'}.")
+    locations = body if isinstance(body, list) else [body]  # one location comes back as a plain object
+    if len(locations) != len(cells):
+        raise WeatherError("Weather response has the wrong number of locations.")
+    hours = int((end_hour - start_hour) / timedelta(hours=1)) + 1
+    return {cell: _hourly(location, hours) for cell, location in zip(cells, locations, strict=True)}
+
+
+def _hourly(location, hours: int) -> Hourly:
+    try:
+        h = location["hourly"]
+        rows = zip(h["time"], h["wind_speed_10m"], h["rain"], h["showers"], h["snowfall"], strict=True)
+        series = {
+            datetime.strptime(t, HOUR_FORMAT).replace(tzinfo=UTC): (float(w), round(float(r) + float(sh), 3), float(sn))
+            for t, w, r, sh, sn in rows  # rain rate = rain + convective showers, rounded to the data's precision
+        }
+    except (KeyError, TypeError, ValueError) as exc:  # TypeError: a null value
+        raise WeatherError("Weather response is missing hourly values.") from exc
+    if len(series) != hours:
+        raise WeatherError("Weather response is missing hours.")
+    return series
