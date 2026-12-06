@@ -81,6 +81,7 @@ function RouteMap({ routes, recommendedId, selectedId, heatmap, hourStore }) {
       <MapContainer bounds={LOWER_48} preferCanvas className="map">
         <TileLayer
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+          referrerPolicy="strict-origin-when-cross-origin" // OSM's tile policy needs a Referer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         />
         <HeatmapLayer heatmap={heatmap} hourStore={hourStore} />

@@ -29,3 +29,11 @@ def test_a_built_asset_is_served_after_collectstatic(tmp_path):
     assert response.status_code == 200
     assert b"".join(response.streaming_content) == b"console.log('built')"
     assert missing.status_code == 404
+
+
+def test_pages_send_the_origin_to_other_sites_so_map_tiles_load(tmp_path):
+    # OpenStreetMap refuses tiles (403) when the browser sends no Referer, which "same-origin" causes.
+    (tmp_path / "index.html").write_text("<html></html>")
+    with override_settings(FRONTEND_DIST=tmp_path):
+        response = Client().get("/")
+    assert response["Referrer-Policy"] == "strict-origin-when-cross-origin"
