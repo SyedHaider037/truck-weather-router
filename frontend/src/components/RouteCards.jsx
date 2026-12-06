@@ -1,4 +1,4 @@
-import { LEVEL_KEYS, levelColor, levelName, levelShares, routeColor } from '../utils/risk'
+import { LEVEL_KEYS, dotStyle, levelColor, levelName, levelShares, routeColor } from '../utils/risk'
 import { formatDuration, formatLocal } from '../utils/time'
 
 function RiskBar({ milesByLevel }) {
@@ -42,7 +42,7 @@ export default function RouteCards({ routes, recommendedId, selectedId, onSelect
               <span className="level-miles">
                 {LEVEL_KEYS.map((key, level) => (
                   <span key={key} className={route.miles_by_level[key] > 0 ? '' : 'zero'}>
-                    <span className="legend-dot" style={{ background: levelColor(level) }} />
+                    <span className="legend-dot" style={dotStyle(level)} />
                     {levelName(level)} {route.miles_by_level[key].toFixed(1)} mi
                   </span>
                 ))}

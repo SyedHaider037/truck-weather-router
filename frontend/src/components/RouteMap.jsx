@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo } from 'react'
 import { CircleMarker, MapContainer, Polyline, Popup, TileLayer, useMap } from 'react-leaflet'
 
 import { decodePolyline } from '../utils/polyline'
-import { LEVELS, levelColor, levelName, routeColor } from '../utils/risk'
+import { LEVELS, RING_COLOR, dotStyle, hasRing, levelColor, levelName, routeColor } from '../utils/risk'
 import { formatLocal } from '../utils/time'
 import HeatmapLayer from './HeatmapLayer'
 
@@ -55,9 +55,9 @@ function Legend({ routes, recommendedId }) {
         </div>
       ))}
       <div className="legend-levels">
-        {LEVELS.map((level) => (
+        {LEVELS.map((level, i) => (
           <span key={level.name} className="legend-row">
-            <span className="legend-dot" style={{ background: level.color }} />
+            <span className="legend-dot" style={dotStyle(i)} />
             {level.name}
           </span>
         ))}
@@ -100,7 +100,12 @@ function RouteMap({ routes, recommendedId, selectedId, heatmap, hourStore }) {
               key={`${route.id}-${selected}-${c.mile}`}
               center={[c.lat, c.lng]}
               radius={selected ? 5 : 3} // small enough that the route line shows between dots at a 10 mi interval
-              pathOptions={{ color: '#fff', weight: 1, fillColor: levelColor(c.level), fillOpacity: selected ? 1 : 0.7 }}
+              pathOptions={{
+                color: hasRing(c.level) ? RING_COLOR : '#fff',
+                weight: hasRing(c.level) ? 2 : 1,
+                fillColor: levelColor(c.level),
+                fillOpacity: selected ? 1 : 0.7,
+              }}
             >
               <CheckpointPopup route={route} checkpoint={c} />
             </CircleMarker>

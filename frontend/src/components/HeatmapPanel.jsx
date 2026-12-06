@@ -33,9 +33,9 @@ export default function HeatmapPanel({ heatmap, hourStore }) {
       />
       <div className="heatmap-foot">
         <span className="heatmap-legend">
-          {LEVELS.map((level) => (
+          {LEVELS.map((level, i) => (
             <span key={level.name} className="legend-row">
-              <span className="legend-square" style={cellStyle(LEVELS.indexOf(level)).fillOpacity ? { background: level.color } : undefined} />
+              <span className="legend-square" style={cellStyle(i).fillOpacity ? { background: level.color } : undefined} />
               {level.name}
             </span>
           ))}

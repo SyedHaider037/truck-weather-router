@@ -9,7 +9,7 @@ describe('risk levels', () => {
 
   it('gives each level its own colour and a grey for anything else', () => {
     expect(new Set(LEVELS.map((l) => l.color)).size).toBe(5)
-    expect(levelColor(3)).toBe('#e03131')
+    expect(levelColor(3)).toBe('#c92a2a')
     expect(levelColor(9)).toBe('#868e96')
     expect(levelName(undefined)).toBe('Unknown')
   })
