@@ -45,5 +45,10 @@ def snow_level(inches_per_hour: float) -> int:
 
 
 def classify(wind_mph: float, rain_in: float, snow_in: float, load_lb: float) -> int:
-    """The worst of wind, rain and snow."""
-    return max(wind_level(wind_mph), rain_level(rain_in), snow_level(snow_in))
+    """The worst of wind, rain and snow, raised (never lowered) by the load rules. Load limits are strict (>)."""
+    level = max(wind_level(wind_mph), rain_level(rain_in), snow_level(snow_in))
+    if 45 <= wind_mph < 55 and load_lb > 30_000:
+        level = max(level, NO_TRAVEL)
+    elif 35 <= wind_mph < 45 and load_lb > 40_000:
+        level = max(level, SEVERE)
+    return level  # wind >= 55 is already No Travel for any load

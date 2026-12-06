@@ -45,3 +45,24 @@ def test_a_checkpoint_takes_the_worst_of_wind_rain_and_snow():
     assert classify(wind_mph=30, rain_in=0, snow_in=2.5, load_lb=1000) == SEVERE
     assert classify(wind_mph=46, rain_in=0.1, snow_in=0.6, load_lb=1000) == SEVERE
     assert classify(wind_mph=0, rain_in=0, snow_in=0, load_lb=1000) == LOW
+
+
+# Load rules: they only raise a level, and "greater than" a load is strict.
+@pytest.mark.parametrize("wind, load, level", [
+    (55, 0, NO_TRAVEL), (55, 1, NO_TRAVEL), (60, 80_000, NO_TRAVEL),  # wind >= 55: any load
+    (45, 30_000, SEVERE), (45, 30_001, NO_TRAVEL),
+    (54.9, 30_000, SEVERE), (54.9, 30_001, NO_TRAVEL),
+    (35, 40_000, HIGH), (35, 40_001, SEVERE),
+    (44.9, 40_000, HIGH), (44.9, 40_001, SEVERE),
+    (44.9, 35_000, HIGH),  # 35-44 mph only rises above 40,000 lb
+    (34.9, 80_000, MODERATE),  # below 35 mph the load does not matter
+])
+def test_load_rules(wind, load, level):
+    assert classify(wind_mph=wind, rain_in=0, snow_in=0, load_lb=load) == level
+
+
+def test_a_load_rule_never_lowers_a_level():
+    # Rain already makes this No Travel; the 35-44 mph rule (Severe) must not lower it.
+    assert classify(wind_mph=40, rain_in=1.5, snow_in=0, load_lb=45_000) == NO_TRAVEL
+    # Snow is Severe; a light load adds nothing and takes nothing away.
+    assert classify(wind_mph=40, rain_in=0, snow_in=2.5, load_lb=1_000) == SEVERE
