@@ -1,5 +1,6 @@
 """Choosing up to 3 distinct routes: native alternatives or via points, with the detour and overlap filters."""
 
+import threading
 from itertools import pairwise
 from unittest import mock
 
@@ -172,6 +173,67 @@ def test_when_one_side_is_used_up_the_other_side_can_give_a_second_route():
     ):
         result = find_routes(EAST, WEST)
     assert [r.label for r in result.routes] == ["Direct", "Via south", "Via south 2"]
+
+
+def test_a_side_still_searching_asks_two_via_points_at_a_time():
+    active, most, lock = [0], [0], threading.Lock()
+
+    def ors(points, alternatives=False):
+        if len(points) == 3:
+            with lock:
+                active[0] += 1
+                most[0] = max(most[0], active[0])
+            threading.Event().wait(0.05)
+            with lock:
+                active[0] -= 1
+            if points[1][0] > 30:
+                raise RoutingError("cannot snap", status=404)  # the north never works
+        return straight(points)
+
+    with mock.patch.object(routing, "ors_routes", side_effect=ors) as calls:
+        find_routes(EAST, WEST)
+    assert most[0] == 2 and calls.call_count == routing.MAX_ORS_CALLS
+
+
+def test_the_first_via_calls_of_both_sides_run_at_the_same_time():
+    both = threading.Barrier(2, timeout=5)  # breaks if the second call only starts after the first returns
+
+    def ors(points, alternatives=False):
+        if len(points) == 3:
+            both.wait()
+        return straight(points)
+
+    with mock.patch.object(routing, "ors_routes", side_effect=ors):
+        result = find_routes(EAST, WEST)
+    assert len(result.routes) == 3
+
+
+def test_a_detour_over_1_4x_the_direct_route_is_dropped():
+    def ors(points, alternatives=False):
+        [r] = straight(points)
+        if len(points) == 3 and points[1][0] > 30:
+            return [route(points, miles=r.distance_miles * 5)]  # far longer than the line through the via point
+        return [r]
+
+    with mock.patch.object(routing, "ors_routes", side_effect=ors):
+        result = find_routes(EAST, WEST)
+    assert [r.label for r in result.routes] == ["Direct", "Via south"]
+
+
+def test_a_via_route_on_the_same_road_is_dropped():
+    def ors(points, alternatives=False):
+        return [route([EAST.point, WEST.point])]  # ORS ignored the via point: the same road again
+
+    with mock.patch.object(routing, "ors_routes", side_effect=ors):
+        result = find_routes(EAST, WEST)
+    assert [r.label for r in result.routes] == ["Direct"]
+    assert result.notices == ["Only 1 distinct route found."]
+
+
+def test_a_north_south_trip_is_labelled_east_and_west():
+    with mock.patch.object(routing, "ors_routes", side_effect=straight):
+        result = find_routes(Location("S", 30.0, -95.0), Location("N", 35.0, -95.0))
+    assert [r.label for r in result.routes] == ["Direct", "Via west", "Via east"]
 
 
 def out_and_back(points):

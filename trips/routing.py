@@ -7,6 +7,7 @@ plus one route through a via point on each side of it. When ORS is down, the pub
 from __future__ import annotations
 
 import hashlib
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 
 import requests
@@ -270,7 +271,9 @@ def _ors_candidates(a: Point, b: Point) -> list[Route]:
 def _via_routes(a: Point, b: Point, direct: Route, budget: int) -> list[Route]:
     """
     Up to 2 routes through via points left and right of the straight line, tried in VIA_TRIES order within
-    `budget` ORS calls. Each round asks the next via point of each side that still has no route. A route is kept only if it passes the same
+    `budget` ORS calls. Each wave asks two via points in parallel: the next one for each side still without a
+    route, else that side's next two. Answers are judged in that order, so the result does not depend on which
+    call returns first. A route is kept only if it passes the same
     rules as before: at most 1.4x the direct length, at most 5 % doubled back, at most 90 % on a kept road.
     """
     kept, sides_done = [direct], set()
@@ -278,12 +281,13 @@ def _via_routes(a: Point, b: Point, direct: Route, budget: int) -> list[Route]:
     while tries and budget > 0 and len(kept) < 3:
         waiting = [t for t in tries if t[0] not in sides_done] or tries
         wave = [t for i, t in enumerate(waiting) if t[0] not in {w[0] for w in waiting[:i]}]  # one per side
-        wave = wave[: min(budget, 3 - len(kept))]
+        wave = (wave + [t for t in waiting if t not in wave])[: min(2, budget)]
         budget -= len(wave)
         for t in wave:
             tries.remove(t)
         vias = [via_point(a, b, share * direct.distance_miles, side, along) for side, along, share in wave]
-        routes = [_try_via(a, via, b) for via in vias]
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            routes = list(pool.map(lambda via: _try_via(a, via, b), vias))
         for (side, _, _), via, route in zip(wave, vias, routes, strict=True):
             if route and len(kept) < 3 and _acceptable(route, direct, kept):
                 kept.append(replace(route, label=_unique(side_label(a, b, via), kept)))
