@@ -9,6 +9,7 @@ import math
 from datetime import UTC, datetime, timedelta
 
 import requests
+from django.core.cache import cache
 
 from .geo import Point, sample_every
 
@@ -18,6 +19,7 @@ MAX_POINTS = 250  # Open-Meteo allows 600 calls a minute; this leaves room for 2
 OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
 TIMEOUT_SECONDS = 20  # one request for up to 250 points takes a few seconds
 HOUR_FORMAT = "%Y-%m-%dT%H:%M"
+CACHE_SECONDS = 30 * 60
 
 Cell = tuple[float, float]  # the cell's centre (lat, lng)
 Hourly = dict[datetime, tuple[float, float, float]]  # UTC hour -> (wind mph, rain in/hr, snow in/hr)
@@ -52,6 +54,24 @@ def corridor_cells(lines: list[list[Point]], points: list[Point]) -> tuple[float
             break
     # shortcut: at 1.0 degree even 3 coast-to-coast routes stay near 200 cells; a bigger step if that ever fails
     return step, cells
+
+
+def get_weather(cells: list[Cell], step: float, start_hour: datetime, end_hour: datetime) -> dict[Cell, Hourly]:
+    """
+    Hourly forecast for every cell, from the cache where a cell's stored series covers all the hours, and from one
+    Open-Meteo request for the rest (none if all are cached). Each fetched series is kept for 30 minutes.
+    """
+    hours = int((end_hour - start_hour) / timedelta(hours=1)) + 1
+    needed = [start_hour + timedelta(hours=h) for h in range(hours)]
+    keys = {cell: f"wx:{step:g}:{cell[0]:g}:{cell[1]:g}" for cell in cells}
+    cached = cache.get_many(list(keys.values()))
+    result = {cell: cached[key] for cell, key in keys.items() if key in cached and all(h in cached[key] for h in needed)}
+    missing = [cell for cell in cells if cell not in result]
+    if missing:
+        fetched = fetch(missing, start_hour, end_hour)
+        cache.set_many({keys[cell]: series for cell, series in fetched.items()}, CACHE_SECONDS)
+        result.update(fetched)
+    return result
 
 
 def fetch(cells: list[Cell], start_hour: datetime, end_hour: datetime) -> dict[Cell, Hourly]:
