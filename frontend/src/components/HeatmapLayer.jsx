@@ -2,7 +2,7 @@ import L from 'leaflet'
 import { useEffect } from 'react'
 import { useMap } from 'react-leaflet'
 
-import { levelAt, levelColor } from '../utils/risk'
+import { cellStyle, levelAt } from '../utils/risk'
 
 const PANE = 'heatmap'
 
@@ -29,11 +29,7 @@ export default function HeatmapLayer({ heatmap, hourStore }) {
         { renderer, pane: PANE, interactive: false, stroke: false },
       ).addTo(map),
     )
-    const paint = (hour) =>
-      cells.forEach((cell, i) => {
-        const level = levelAt(heatmap, i, hour)
-        cell.setStyle({ fillColor: levelColor(level), fillOpacity: level === 0 ? 0.18 : 0.5 }) // calm cells stay faint
-      })
+    const paint = (hour) => cells.forEach((cell, i) => cell.setStyle(cellStyle(levelAt(heatmap, i, hour))))
     paint(hourStore.get())
     const unsubscribe = hourStore.subscribe(paint)
     return () => {

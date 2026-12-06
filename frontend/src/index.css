@@ -183,6 +183,11 @@ h1 {
   min-height: 320px;
 }
 
+/* Only the base map is greyed, so route and heatmap colours stand out. */
+.map .leaflet-tile-pane {
+  filter: grayscale(0.6);
+}
+
 .map-legend {
   position: absolute;
   top: 10px;
@@ -427,6 +432,7 @@ h1 {
   display: inline-block;
   width: 12px;
   height: 12px;
+  border: 1px solid #adb5bd; /* a Low square is empty, like its cells */
   border-radius: 2px;
-  opacity: 0.75;
+  opacity: 0.65; /* the cells' fill opacity (CELL_OPACITY) */
 }

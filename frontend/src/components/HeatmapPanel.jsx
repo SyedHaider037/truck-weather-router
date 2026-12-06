@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { LEVELS } from '../utils/risk'
+import { LEVELS, cellStyle } from '../utils/risk'
 import { hourLabel } from '../utils/time'
 
 // The 0-48 hour slider. It owns the hour, so a move re-renders only this panel; the map layer hears about it
@@ -35,7 +35,7 @@ export default function HeatmapPanel({ heatmap, hourStore }) {
         <span className="heatmap-legend">
           {LEVELS.map((level) => (
             <span key={level.name} className="legend-row">
-              <span className="legend-square" style={{ background: level.color }} />
+              <span className="legend-square" style={cellStyle(LEVELS.indexOf(level)).fillOpacity ? { background: level.color } : undefined} />
               {level.name}
             </span>
           ))}

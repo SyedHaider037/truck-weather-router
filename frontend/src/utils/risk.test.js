@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { LEVELS, levelAt, levelColor, levelName, levelShares, noticeKind, routeColor } from './risk'
+import { LEVELS, cellStyle, levelAt, levelColor, levelName, levelShares, noticeKind, routeColor } from './risk'
 
 describe('risk levels', () => {
   it('names the five API levels in order', () => {
@@ -48,5 +48,14 @@ describe('levelAt', () => {
     expect(levelAt(heatmap, 0, 0)).toBe(0)
     expect(levelAt(heatmap, 0, 3)).toBe(3)
     expect(levelAt(heatmap, 1, 9)).toBe(4)
+  })
+})
+
+describe('cellStyle', () => {
+  it('leaves Low cells empty and fills risky ones at 65 %', () => {
+    expect(cellStyle(0).fillOpacity).toBe(0)
+    expect([1, 2, 3, 4].map((level) => cellStyle(level))).toEqual(
+      [1, 2, 3, 4].map((level) => ({ fillColor: levelColor(level), fillOpacity: 0.65 })),
+    )
   })
 })

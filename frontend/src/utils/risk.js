@@ -29,3 +29,7 @@ export const noticeKind = (text) => (text.includes('No Travel') ? 'danger' : 'wa
 
 // The heatmap level of cell `index` at hour `hour` (0-48): one digit per hour in the API's levels strings.
 export const levelAt = (heatmap, index, hour) => Number(heatmap.levels[index][hour])
+
+// A heatmap cell's look: Low cells are not drawn, so the risky ones stand out over the (greyed) base map.
+export const CELL_OPACITY = 0.65
+export const cellStyle = (level) => ({ fillColor: levelColor(level), fillOpacity: level === 0 ? 0 : CELL_OPACITY })
