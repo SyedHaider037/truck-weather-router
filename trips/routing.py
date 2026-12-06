@@ -6,10 +6,12 @@ plus one route through a via point on each side of it. When ORS is down, the pub
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass, field, replace
 
 import requests
 from django.conf import settings
+from django.core.cache import cache
 
 from .geo import Point, decode_polyline, haversine_miles, overlap_share, side_label, via_point
 
@@ -26,6 +28,8 @@ END_RADIUS_METERS = 5_000  # town centres can sit a few km from a truck road
 VIA_RADIUS_METERS = 25_000  # a via point is only a nudge: snap it to whatever road is near
 ALTERNATIVES = {"target_count": 3, "weight_factor": 1.4, "share_factor": 0.6}
 PROVIDER_ORS = "openrouteservice"
+CACHE_SECONDS = 24 * 60 * 60  # successful answers only; failures are never cached
+FALLBACK_CACHE_SECONDS = 10 * 60  # short, so a brief ORS outage does not pin a car route for a day
 
 NATIVE_LIMIT_MILES = 100_000 / METERS_PER_MILE  # ORS gives native alternatives only up to 100 km
 VIA_FRACTIONS = (0.10, 0.05)  # via offset as a share of the direct route length; the second is the one retry
@@ -119,8 +123,20 @@ def send(method: str, url: str, what: str, *, auth: bool = True, **kwargs) -> di
     return body
 
 
+def _cache_key(kind: str, value: str) -> str:
+    return f"ors:{kind}:" + hashlib.sha256(value.encode()).hexdigest()
+
+
 def geocode(text: str) -> Location:
-    """Free text to a point in the USA: one Pelias call."""
+    """Free text to a point in the USA: one Pelias call, or none if cached."""
+    key = _cache_key("geocode", " ".join(text.lower().split()))
+    if (point := cache.get(key)) is None:
+        point = _geocode(text)
+        cache.set(key, point, CACHE_SECONDS)
+    return Location(query=text, lat=point[0], lng=point[1])
+
+
+def _geocode(text: str) -> tuple[float, float]:
     features = send(
         "GET", GEOCODE_URL, "Geocoding", params={"text": text, "boundary.country": "USA", "size": 1}
     ).get("features") or []
@@ -129,7 +145,7 @@ def geocode(text: str) -> Location:
     # "fallback": Pelias matched only part of the text, e.g. "Toronto, Canada" -> Toronto, OH. Not the place asked for.
     if len(coords) != 2 or props.get("match_type") == "fallback":
         raise LocationNotFound(f"Could not find {text!r} in the USA.")
-    return Location(query=text, lat=float(coords[1]), lng=float(coords[0]))
+    return float(coords[1]), float(coords[0])
 
 
 def ors_routes(points: list[Point], *, alternatives: bool = False) -> list[Route]:
@@ -169,7 +185,18 @@ class RouteSet:
 
 
 def find_routes(start: Location, finish: Location) -> RouteSet:
-    """Up to 3 distinct truck routes. Fewer are returned (with a notice) rather than a made-up one."""
+    """
+    Up to 3 distinct truck routes. Fewer are returned (with a notice) rather than a made-up one. No call when the
+    same ends were asked for recently: routes do not depend on the departure time.
+    """
+    key = _cache_key("routes", f"{start.lat:.4f},{start.lng:.4f};{finish.lat:.4f},{finish.lng:.4f}")
+    if (found := cache.get(key)) is None:
+        found = _find_routes(start, finish)
+        cache.set(key, found, CACHE_SECONDS if found.provider == PROVIDER_ORS else FALLBACK_CACHE_SECONDS)
+    return found
+
+
+def _find_routes(start: Location, finish: Location) -> RouteSet:
     provider, notices = PROVIDER_ORS, []
     try:
         candidates = _ors_candidates(start.point, finish.point)
