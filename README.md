@@ -5,7 +5,8 @@ finds up to 3 US truck routes. It checks the forecast at each point for the hour
 the risk for that load, and recommends the safest route. A map shows the routes, the checkpoints and a 0-48 hour
 risk heatmap.
 
-React + Django. Not hosted yet: it runs locally (see Quick start).
+React + Django. Prepared for hosting on Render (see Deploy on Render), but not deployed: there is no live URL
+yet. It runs locally (see Quick start).
 
 ![Chicago to Dallas: three routes, the selected Via west route with High, Severe and No Travel checkpoints, and the
 heatmap at hour 7](docs/map.png)
@@ -64,6 +65,27 @@ Checks (the same ones CI runs in `.github/workflows/ci.yml`):
 ruff check . && python manage.py check && pytest -q
 cd frontend && npm run lint && npm test && npm run build
 ```
+
+## Deploy on Render
+
+Prepared, not done: the code is ready for one Render web service, but no service exists yet and the live URL is
+not added. In production Django serves the built React app: `GET /` is `frontend/dist/index.html` and WhiteNoise
+serves its files under `/static/`.
+
+- Build command:
+  `pip install -r requirements.txt && npm ci --prefix frontend && npm run build --prefix frontend && python manage.py collectstatic --noinput`
+- Start command: `gunicorn config.wsgi --workers 1 --threads 4 --bind 0.0.0.0:$PORT`
+- Environment variables (names only): `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `ORS_API_KEY`,
+  `ORS_TIMEOUT_SECONDS`, `PYTHON_VERSION`, `NODE_VERSION`. Leave `DJANGO_DEBUG` unset (off). Render sets
+  `RENDER_EXTERNAL_HOSTNAME`, which is added to the allowed hosts, and `PORT`.
+
+Notes:
+
+- The free plan sleeps when idle, so the first request after a pause can take 30-60 seconds.
+- Open-Meteo's free API is for non-commercial use only.
+- The caches are per process (one gunicorn worker, so its 4 threads share them) and empty after a restart or sleep.
+- gunicorn does not run on Windows. Locally the same `config.wsgi` app was checked with Python's WSGI server and
+  `DJANGO_DEBUG=false`.
 
 ## How it works
 
@@ -168,7 +190,7 @@ Errors use the shape `{"error": {"code": "...", "message": "..."}}`:
 ## Project layout
 
 ```
-config/          Django settings (from environment variables), urls, wsgi
+config/          Django settings (from environment variables), urls, wsgi, the index view for /
 trips/           the only Django app, no database
   places.py      text -> point
   routing.py     ORS client, via routes, OSRM backup, route cache
@@ -188,5 +210,5 @@ docs/            ARCHITECTURE.md: data flow, API example, caching, call budget
 
 ## Status
 
-Built and tested locally. Not yet done: hosting (the plan is one Render service where Django serves the built React
-app), pushing to GitHub, and a first CI run.
+Built and tested locally, and prepared for Render (see Deploy on Render). Not yet done: pushing to GitHub, a
+first CI run, and creating the Render service.
