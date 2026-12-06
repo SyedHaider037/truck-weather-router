@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from .geo import cumulative_miles, point_at
 from .routing import Route
@@ -26,7 +26,8 @@ class Checkpoint:
 
 
 def nearest_hour(moment: datetime) -> datetime:
-    return (moment + timedelta(minutes=30)).replace(minute=0, second=0, microsecond=0)
+    """The nearest whole UTC hour (an offset like +05:30 must not leave a half-hour behind)."""
+    return (moment.astimezone(UTC) + timedelta(minutes=30)).replace(minute=0, second=0, microsecond=0)
 
 
 def place_checkpoints(route: Route, interval_miles: float, departure: datetime) -> list[Checkpoint]:

@@ -1,4 +1,4 @@
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 
@@ -61,3 +61,8 @@ def test_checkpoints_sit_on_the_line_at_their_mile():
 @pytest.mark.parametrize("minute, hour", [(0, 12), (29, 12), (30, 13), (59, 13)])
 def test_nearest_hour(minute, hour):
     assert nearest_hour(datetime(2026, 12, 8, 12, minute, 40, tzinfo=UTC)).hour == hour
+
+
+def test_nearest_hour_is_a_utc_hour_for_any_offset():
+    india = timezone(timedelta(hours=5, minutes=30))
+    assert nearest_hour(datetime(2026, 12, 8, 17, 50, tzinfo=india)) == datetime(2026, 12, 8, 12, 0, tzinfo=UTC)
