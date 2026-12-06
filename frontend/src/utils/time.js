@@ -23,3 +23,11 @@ export function formatLocal(iso, timeZone) {
     timeZone,
   }).format(new Date(iso))
 }
+
+// 4.62 hours -> "4 h 37 min".
+export function formatDuration(hours) {
+  const minutes = Math.round(hours * 60)
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  return h ? `${h} h ${m} min` : `${m} min`
+}

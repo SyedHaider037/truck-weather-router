@@ -254,3 +254,134 @@ h1 {
   font-weight: 600;
   text-shadow: 0 0 2px rgba(0, 0, 0, 0.5);
 }
+
+.banner-warning {
+  background: #fff8e1;
+  border: 1px solid #f5d77a;
+  color: #6b4e00;
+}
+
+.banner-danger {
+  background: #fdecec;
+  border: 1px solid #e8a0a0;
+  color: #7a1010;
+  font-weight: 600;
+}
+
+.notices,
+.results {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+/* Route cards */
+.route-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.route-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  width: 100%;
+  padding: 0.7rem 0.8rem;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-left: 5px solid var(--route-color);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.route-card:hover {
+  background: #f8fafc;
+}
+
+.route-card.selected {
+  border-color: var(--route-color);
+  box-shadow: 0 0 0 2px var(--route-color);
+}
+
+.route-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--route-color);
+}
+
+.rank {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.badge {
+  margin-left: auto;
+  padding: 0.1rem 0.5rem;
+  border-radius: 10px;
+  background: #2f9e44;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.card-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.9rem;
+  font-size: 0.85rem;
+}
+
+.risk-bar {
+  display: flex;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #e9ecef;
+}
+
+.level-miles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.75rem;
+  font-size: 0.8rem;
+}
+
+.level-miles > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.level-miles .zero {
+  color: #98a2ad;
+}
+
+.avg-risk {
+  color: var(--muted);
+  font-size: 0.8rem;
+}

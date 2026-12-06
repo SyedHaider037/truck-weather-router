@@ -1,5 +1,7 @@
 import { useState } from 'react'
 
+import Notices from './components/Notices'
+import RouteCards from './components/RouteCards'
 import RouteMap from './components/RouteMap'
 import SearchForm from './components/SearchForm'
 import { buildSearchBody, searchRoutes } from './utils/api'
@@ -37,7 +39,20 @@ export default function App() {
         </header>
         <SearchForm onSearch={handleSearch} loading={loading} />
         {error && <div className="banner banner-error" role="alert">{error}</div>}
-        {result && <p>{result.summary.route_count} routes found.</p>}
+        {result && (
+          <section className="results" aria-label="Routes">
+            <Notices notices={result.summary.notices} />
+            <RouteCards
+              routes={routes}
+              recommendedId={result.summary.recommended_route_id}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+            />
+          </section>
+        )}
+        {!result && !error && (
+          <p className="empty">Enter a trip and press Find routes. The map shows each route, its weather checkpoints and a 48-hour risk heatmap.</p>
+        )}
       </aside>
       <main className="main">
         <RouteMap routes={routes} recommendedId={result?.summary.recommended_route_id} selectedId={selectedId} />

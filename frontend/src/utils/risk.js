@@ -13,3 +13,16 @@ export const levelColor = (level) => LEVELS[level]?.color ?? '#868e96'
 // Route lines use colours that are not risk colours, in the API's route order.
 export const ROUTE_COLORS = ['#1971c2', '#7048e8', '#0b7285']
 export const routeColor = (index) => ROUTE_COLORS[index % ROUTE_COLORS.length]
+
+// The API's miles_by_level keys in level order (0 Low ... 4 No Travel).
+export const LEVEL_KEYS = ['low', 'moderate', 'high', 'severe', 'no_travel']
+
+// Each level's share of the route in percent, for the stacked bar on a route card (levels with 0 miles left out).
+export function levelShares(milesByLevel) {
+  const total = LEVEL_KEYS.reduce((sum, key) => sum + milesByLevel[key], 0)
+  return LEVEL_KEYS.map((key, level) => ({ level, miles: milesByLevel[key], percent: total ? (100 * milesByLevel[key]) / total : 0 }))
+    .filter((share) => share.miles > 0)
+}
+
+// A notice about No Travel is a danger; anything else (fewer routes, the backup router) is a warning.
+export const noticeKind = (text) => (text.includes('No Travel') ? 'danger' : 'warning')
