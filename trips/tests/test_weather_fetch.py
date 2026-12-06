@@ -55,6 +55,22 @@ def test_the_minute_limit_is_its_own_error():
         fetch(CELLS, START, END)
 
 
+@pytest.mark.parametrize("status, error", [(429, WeatherBusy), (400, WeatherError), (502, WeatherError)])
+def test_a_refusal_is_logged_with_its_status_point_count_and_reason(caplog, status, error):
+    reason = "Hourly API request limit exceeded. " + "x" * 300
+    with mock.patch.object(weather.requests, "post", return_value=reply(status, {"error": True, "reason": reason})),             pytest.raises(error):
+        fetch(CELLS, START, END)
+    [record] = [r for r in caplog.records if r.name == "trips.weather"]
+    assert record.levelname == "WARNING"
+    assert record.getMessage() == f"Open-Meteo answered HTTP {status} for 2 points: {reason[:200]}"
+
+
+def test_a_refusal_without_a_reason_is_still_logged(caplog):
+    with mock.patch.object(weather.requests, "post", return_value=reply(502, bad_json=True)), pytest.raises(WeatherError):
+        fetch(CELLS, START, END)
+    assert caplog.records[-1].getMessage() == "Open-Meteo answered HTTP 502 for 2 points: no reason given"
+
+
 def test_a_timeout_is_its_own_error():
     with mock.patch.object(weather.requests, "post", side_effect=requests.Timeout()), pytest.raises(WeatherTimeout):
         fetch(CELLS, START, END)

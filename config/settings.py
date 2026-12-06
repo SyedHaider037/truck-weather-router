@@ -97,6 +97,14 @@ REST_FRAMEWORK = {
     "NUM_PROXIES": 0,
 }
 
+# The app's own warnings (e.g. an Open-Meteo refusal) go to stdout, where the host's log viewer shows them.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"stdout": {"class": "logging.StreamHandler", "stream": "ext://sys.stdout"}},
+    "loggers": {"trips": {"handlers": ["stdout"], "level": "INFO"}},
+}
+
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "UTC"
 USE_I18N = False

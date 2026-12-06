@@ -5,6 +5,7 @@ for the whole search, the finest that keeps the count within the free-quota cap 
 
 from __future__ import annotations
 
+import logging
 import math
 from datetime import UTC, datetime, timedelta
 
@@ -12,6 +13,8 @@ import requests
 from django.core.cache import cache
 
 from .geo import Point, sample_every
+
+logger = logging.getLogger(__name__)
 
 GRID_STEPS = (0.1, 0.25, 0.5, 1.0)  # degrees: ~7, ~17, ~35 and ~69 miles of latitude
 MAX_POINTS = 250  # Open-Meteo allows 600 calls a minute; this leaves room for 2 searches
@@ -95,14 +98,17 @@ def fetch(cells: list[Cell], start_hour: datetime, end_hour: datetime) -> dict[C
         raise WeatherTimeout("The weather service timed out.") from exc
     except requests.RequestException as exc:
         raise WeatherError(f"Weather request failed: {exc.__class__.__name__}.") from exc
-    if resp.status_code == 429:
-        raise WeatherBusy("The weather service's per-minute limit is used up.")
     try:
         body = resp.json()
     except ValueError:
         body = None
     if resp.status_code != 200:
-        reason = body.get("reason") if isinstance(body, dict) else None
+        reason = str(body.get("reason") or "")[:200] if isinstance(body, dict) else ""
+        # Which Open-Meteo limit (minute, hour or day) was hit shows only in this reason; no key is ever sent there.
+        logger.warning("Open-Meteo answered HTTP %s for %d points: %s", resp.status_code, len(cells),
+                       reason or "no reason given")
+        if resp.status_code == 429:
+            raise WeatherBusy("The weather service's per-minute limit is used up.")
         raise WeatherError(f"Weather service returned HTTP {resp.status_code}: {reason or 'no reason given'}.")
     locations = body if isinstance(body, list) else [body]  # one location comes back as a plain object
     if len(locations) != len(cells):
