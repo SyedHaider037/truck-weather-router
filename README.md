@@ -7,6 +7,9 @@ risk heatmap.
 
 React + Django. Not hosted yet: it runs locally (see Quick start).
 
+![Chicago to Dallas: three routes, the selected Via west route with High, Severe and No Travel checkpoints, and the
+heatmap at hour 7](docs/map.png)
+
 ## Features
 
 - Up to 3 truck routes (OpenRouteService `driving-hgv`), labelled Direct, Via north/south/east/west or
