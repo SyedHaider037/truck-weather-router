@@ -13,7 +13,7 @@ heatmap at hour 7](docs/map.png)
 ## Features
 
 - Up to 3 truck routes (OpenRouteService `driving-hgv`), labelled Direct, Via north/south/east/west or
-  Alternative 1/2.
+  Alternative 1/2 (a second route on one side is "Via south 2").
 - Checkpoints every 10, 25 or 50 miles. Each gets the forecast hour nearest its ETA: sustained wind, rain and
   snow, and a level from Low to No Travel for the given load.
 - One card per route: miles, drive time, arrival, miles at each level, average risk, rank and a Recommended badge.
@@ -72,11 +72,13 @@ cd frontend && npm run lint && npm test && npm run build
 2. **Routes.** Routes come from OpenRouteService (`driving-hgv`) normally, and from the public OSRM demo server
    (a car route) if ORS is down, rate-limited or not configured. The UI then says so.
    - Trips up to 100 km use ORS's own alternative routes.
-   - Longer trips (ORS refuses alternatives there) use the direct route plus one route on each side through a
-     via point. The via point is on the perpendicular through the midpoint, at 10 % of the direct route length,
-     retried once at 5 %.
+   - Longer trips (ORS refuses alternatives there) use the direct route plus routes through via points left and
+     right of the straight line: first off the midpoint at 10 % of the direct route length, then at 5 %, 15 % and
+     20 %, then off the points 40 % and 60 % of the way. At most 8 routing calls per search.
    - A candidate is dropped if it is more than 1.4x the direct route, more than 90 % of it lies within 1 km of
-     a kept route, or (after the retry) it drives out to the via point and back the same way.
+     a kept route, or more than 5 % of it drives out to the via point and back the same way. Then the next via
+     point is tried. A side with no usable road leaves its tries to the other side, which may give a second
+     route ("Via south 2").
    - If fewer than 3 survive, the UI says "Only N distinct routes found."
 3. **Checkpoints.** At mile 0, every interval, and the destination. Each one stands for the stretch from halfway
    back to halfway forward. ETA = departure + drive time × (mile / route length).
@@ -157,7 +159,7 @@ Errors use the shape `{"error": {"code": "...", "message": "..."}}`:
 - 6 searches a minute per client address. Behind a reverse proxy every visitor would share the proxy's address
   until `NUM_PROXIES` is set (a hosting step).
 - Free quotas: ORS 2,000 directions and 3,000 geocodes a day; Open-Meteo 600 points a minute and 10,000 a day. A
-  search uses 1-6 ORS directions calls and up to 250 weather points.
+  search uses 1-8 ORS directions calls (most use 3-5) and up to 250 weather points.
 - Caches (in memory, per process, empty after a restart): geocodes and routes 24 h (backup-router routes 10 min),
   weather 30 min.
 - The first search of a long trip takes several seconds (Chicago to Dallas: about 14 s, then cached).

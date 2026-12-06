@@ -40,7 +40,10 @@ CACHE_SECONDS = 24 * 60 * 60  # successful answers only; failures are never cach
 FALLBACK_CACHE_SECONDS = 10 * 60  # short, so a brief ORS outage does not pin a car route for a day
 
 NATIVE_LIMIT_MILES = 100_000 / METERS_PER_MILE  # ORS gives native alternatives only up to 100 km
-VIA_FRACTIONS = (0.10, 0.05)  # via offset as a share of the direct route length; the second is the one retry
+# Via points to try on each side, in order: (where along the straight line, offset as a share of the direct route
+# length). A side that already has a route waits until the other side has used all its tries.
+VIA_TRIES = ((0.5, 0.10), (0.5, 0.05), (0.5, 0.15), (0.5, 0.20), (0.4, 0.10), (0.6, 0.10))
+MAX_ORS_CALLS = 8  # per search, the direct call included
 MAX_DETOUR = 1.4  # a candidate longer than 1.4x the direct route is a silly detour
 MAX_OVERLAP = 0.9  # a candidate with more than 90 % of its points within 1 km of a kept route is the same road
 # A via point that snaps to a dead end gives a route that drives out and back the same way. More than 5 % of it
@@ -257,25 +260,55 @@ def _ors_candidates(a: Point, b: Point) -> list[Route]:
             if native[0].distance_miles <= NATIVE_LIMIT_MILES:
                 return [replace(r, label=DIRECT if i == 0 else ALTERNATIVE) for i, r in enumerate(native)]
             direct = native[0]  # over 100 km by road: keep it as the direct route, add via routes
+    calls = 1 if direct else 0  # the alternatives call
     if direct is None:
         direct = ors_routes([a, b])[0]
-    return [direct] + [route for side in (1, -1) if (route := _via_route(a, b, direct, side))]
+        calls += 1
+    return [direct] + _via_routes(a, b, direct, MAX_ORS_CALLS - calls)
 
 
-def _via_route(a: Point, b: Point, direct: Route, side: int) -> Route | None:
+def _via_routes(a: Point, b: Point, direct: Route, budget: int) -> list[Route]:
     """
-    The route through a via point at 10 % of the direct length off the midpoint, or 5 % if ORS fails at 10 % or
-    the route doubles back on itself there.
+    Up to 2 routes through via points left and right of the straight line, tried in VIA_TRIES order within
+    `budget` ORS calls. Each round asks the next via point of each side that still has no route. A route is kept only if it passes the same
+    rules as before: at most 1.4x the direct length, at most 5 % doubled back, at most 90 % on a kept road.
     """
-    for fraction in VIA_FRACTIONS:
-        via = via_point(a, b, fraction * direct.distance_miles, side)
-        try:
-            route = ors_routes([a, via, b])[0]
-        except RoutingError:
-            continue
-        if doubled_back_share(route.points) <= MAX_DOUBLED_BACK:
-            return replace(route, label=side_label(a, b, via))
-    return None
+    kept, sides_done = [direct], set()
+    tries = [(side, along, share) for along, share in VIA_TRIES for side in (1, -1)]
+    while tries and budget > 0 and len(kept) < 3:
+        waiting = [t for t in tries if t[0] not in sides_done] or tries
+        wave = [t for i, t in enumerate(waiting) if t[0] not in {w[0] for w in waiting[:i]}]  # one per side
+        wave = wave[: min(budget, 3 - len(kept))]
+        budget -= len(wave)
+        for t in wave:
+            tries.remove(t)
+        vias = [via_point(a, b, share * direct.distance_miles, side, along) for side, along, share in wave]
+        routes = [_try_via(a, via, b) for via in vias]
+        for (side, _, _), via, route in zip(wave, vias, routes, strict=True):
+            if route and len(kept) < 3 and _acceptable(route, direct, kept):
+                kept.append(replace(route, label=_unique(side_label(a, b, via), kept)))
+                sides_done.add(side)
+    return kept[1:]
+
+
+def _try_via(a: Point, via: Point, b: Point) -> Route | None:
+    try:
+        return ors_routes([a, via, b])[0]
+    except RoutingError:  # no road near the via point, or a failed call: only this candidate is lost
+        return None
+
+
+def _acceptable(route: Route, direct: Route, kept: list[Route]) -> bool:
+    return (
+        route.distance_miles <= MAX_DETOUR * direct.distance_miles
+        and doubled_back_share(route.points) <= MAX_DOUBLED_BACK
+        and not any(overlap_share(route.points, k.points) > MAX_OVERLAP for k in kept)
+    )
+
+
+def _unique(label: str, kept: list[Route]) -> str:
+    """A second route on the same side is "Via south 2", so route ids stay unique."""
+    return f"{label} 2" if any(k.label == label for k in kept) else label
 
 
 def _distinct(candidates: list[Route]) -> list[Route]:

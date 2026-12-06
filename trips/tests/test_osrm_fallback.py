@@ -80,10 +80,15 @@ def test_osrm_no_route():
 
 
 def test_a_failed_via_call_only_drops_that_route():
-    direct = ors_body(ors_route(LINE, 300, 5))
-    answers = iter([reply(body=direct), reply(503), reply(503), reply(body=ors_body(ors_route(
-        [EAST.point, (31.0, -97.5), WEST.point], 320, 5.5)))])
-    with mock.patch.object(routing.requests, "request", side_effect=lambda *a, **k: next(answers)):
+    def fake(method, url, **kwargs):
+        coordinates = kwargs["json"]["coordinates"]
+        if len(coordinates) == 2:
+            return reply(body=ors_body(ors_route(LINE, 300, 5)))
+        if coordinates[1][1] < 30:  # every southern via call fails with a server error
+            return reply(503)
+        return reply(body=ors_body(ors_route([EAST.point, (31.0, -97.5), WEST.point], 320, 5.5)))
+
+    with mock.patch.object(routing.requests, "request", side_effect=fake):
         result = find_routes(EAST, WEST)
     assert result.provider == "openrouteservice"
     assert [r.label for r in result.routes] == ["Direct", "Via north"]

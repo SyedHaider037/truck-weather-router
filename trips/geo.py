@@ -91,26 +91,30 @@ def _projection(start: Point, finish: Point):
     return to_xy, to_point
 
 
-def via_point(start: Point, finish: Point, offset_miles: float, side: int) -> Point:
+def via_point(start: Point, finish: Point, offset_miles: float, side: int, along: float = 0.5) -> Point:
     """
-    The point `offset_miles` off the midpoint of the straight start-finish line, on the perpendicular through it.
-    side=1 is left of the direction of travel, side=-1 right.
+    The point `offset_miles` off the straight start-finish line, on the perpendicular through the point `along` of
+    the way (0.5: the midpoint). side=1 is left of the direction of travel, side=-1 right.
     """
     to_xy, to_point = _projection(start, finish)
     (xa, ya), (xb, yb) = to_xy(start), to_xy(finish)
     length = math.hypot(xb - xa, yb - ya)
     ux, uy = (xb - xa) / length, (yb - ya) / length
-    mx, my = (xa + xb) / 2, (ya + yb) / 2
-    return to_point(mx - side * uy * offset_miles, my + side * ux * offset_miles)
+    bx, by = xa + along * (xb - xa), ya + along * (yb - ya)
+    return to_point(bx - side * uy * offset_miles, by + side * ux * offset_miles)
 
 
 def side_label(start: Point, finish: Point, via: Point) -> str:
-    """"Via north"/"Via south" on a mostly east-west trip, "Via east"/"Via west" on a mostly north-south one."""
+    """
+    "Via north"/"Via south" on a mostly east-west trip, "Via east"/"Via west" on a mostly north-south one, from the
+    side of the line the via point is on (so it holds wherever along the line the via point sits).
+    """
     to_xy, _ = _projection(start, finish)
     (xa, ya), (xb, yb), (xv, yv) = to_xy(start), to_xy(finish), to_xy(via)
+    left = (xb - xa) * (yv - ya) - (yb - ya) * (xv - xa) > 0
     if abs(xb - xa) >= abs(yb - ya):
-        return "Via north" if yv > (ya + yb) / 2 else "Via south"
-    return "Via east" if xv > (xa + xb) / 2 else "Via west"
+        return "Via north" if left == (xb > xa) else "Via south"
+    return "Via west" if left == (yb > ya) else "Via east"
 
 
 def _near_index(points: list[Point]) -> dict[tuple[int, int], list[tuple[Point, float]]]:

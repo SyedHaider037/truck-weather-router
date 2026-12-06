@@ -78,3 +78,21 @@ def test_doubled_back_share():
     assert 0.15 < geo.doubled_back_share(spur) < 0.25
     # A wide V through a via point does not double back.
     assert geo.doubled_back_share([(30.0, -100.0), (30.5, -99.0), (30.0, -98.0)]) == 0.0
+
+
+def test_a_via_point_can_sit_off_another_point_along_the_line():
+    start, finish = (30.0, -100.0), (30.0, -90.0)
+    via = geo.via_point(start, finish, 60, side=1, along=0.4)
+    # on the perpendicular through the point 40 % of the way, 60 miles north of it
+    assert geo.haversine_miles(via, (30.0, -96.0)) == pytest.approx(60, rel=0.01)
+    assert geo.haversine_miles(via, start) < geo.haversine_miles(via, finish)
+    assert geo.side_label(start, finish, via) == "Via north"
+
+
+def test_the_side_label_holds_for_a_via_point_near_one_end_of_a_diagonal_trip():
+    start, finish = (30.0, -100.0), (36.0, -90.0)  # north-east, mostly east-west
+    for along in (0.4, 0.6):
+        north = geo.via_point(start, finish, 30, side=1, along=along)
+        south = geo.via_point(start, finish, 30, side=-1, along=along)
+        assert geo.side_label(start, finish, north) == "Via north"
+        assert geo.side_label(start, finish, south) == "Via south"

@@ -44,8 +44,12 @@ def test_routes_are_kept_a_day_and_osrm_routes_10_minutes():
 
 
 def test_failures_are_not_cached():
-    with mock.patch.object(routing.requests, "request", side_effect=[reply(404, {"error": {"code": 2009}})] + [
-        ors_line("POST", "", json={"coordinates": [[-95, 30], [-100, 30]]})] * 3):
+    answers = [reply(404, {"error": {"code": 2009}})]  # the first call finds no route; later ones draw lines
+
+    def fake(method, url, **kwargs):
+        return answers.pop() if answers else ors_line(method, url, **kwargs)
+
+    with mock.patch.object(routing.requests, "request", side_effect=fake):
         with pytest.raises(routing.NoRoute):
             find_routes(EAST, WEST)
         assert len(find_routes(EAST, WEST).routes) >= 1

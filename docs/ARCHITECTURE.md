@@ -35,14 +35,17 @@ frontend/          Vite + React + react-leaflet; `npm run build` writes frontend
      If ORS answers 2004 (its approximate distance is over 100 km), or the direct route it returns is over 100 km
      by road, use the via method instead. The straight-line check only saves a call on long trips: the rule is
      still "direct route <= 100 km".
-   - Otherwise (the via method): first the direct route, then one via route on each side. The via point sits on the
-     perpendicular through the midpoint of the straight line, at 10 % of the direct route length. It is retried once
-     at 5 % on an error, or when more than 5 % of the via route lies within 1 km of its own road 2+ miles away (a
-     via point that snapped to a dead end, so the route drives out and back); if that also fails, the side is
-     dropped. Distances are measured in a local flat projection, so "perpendicular" holds on the ground.
-     The via point uses a 25 km snapping radius and the two ends use 5 km.
-   - Filters: drop a candidate over 1.4x the direct length; drop one whose 100 sampled points are more than
-     90 % within 1 km of an accepted route. Survivors keep their order (Direct first).
+   - Otherwise (the via method): first the direct route, then via routes left and right of the straight line. A
+     via point sits on the perpendicular through a point of the straight line, off it by a share of the direct
+     route length. Each side tries, in order: the midpoint at 10 %, 5 %, 15 % and 20 %, then the points 40 % and
+     60 % of the way at 10 %. A side that has a route waits until the other side has used its tries; after that
+     it may give a second route ("Via south 2"). At most 8 ORS calls per search, the direct call included.
+     Distances are measured in a local flat projection, so "perpendicular" holds on the ground. The via point uses
+     a 25 km snapping radius and the two ends use 5 km.
+   - A via route is kept only if it is at most 1.4x the direct length, at most 5 % of it lies within 1 km of its
+     own road 2+ miles away (a via point that snapped to a dead end, so the route drives out and back), and at
+     most 90 % of its 100 sampled points lie within 1 km of a kept route. Native alternatives get the same length
+     and overlap filters. Survivors keep their order (Direct first).
    - Labels: Direct, then Via north / Via south (Via east / Via west when the trip runs mostly north-south). Native
      alternatives are labelled Alternative 1 / 2.
    - Fallback: no ORS key, a timeout, a 5xx or a 429 on the direct call means the OSRM demo (car profile,
@@ -165,15 +168,17 @@ location counts as one call**: one 1,000-point request made the next request fai
 
 | Per search | ORS geocode | ORS directions | Open-Meteo points (= calls) |
 |---|---|---|---|
-| Short (<= 100 km) | 0-2 | 1 (up to 6 if ORS refuses alternatives) | ~30-80 |
-| Medium (Dallas-Houston) | 0-2 | 3-5 | ~120-180 |
-| Worst (New York-Los Angeles, 10 mi) | 0-2 | 5 (two retries) | uncapped ~1,000+, capped 250 |
+| Short (<= 100 km) | 0-2 | 1 (up to 8 if ORS refuses alternatives) | ~30-80 |
+| Medium (Dallas-Houston) | 0-2 | 3-8 (measured 4) | ~120-180 |
+| Worst (New York-Los Angeles, 10 mi) | 0-2 | 8 (the cap) | uncapped ~1,000+, capped 250 |
 
 The uncapped worst case is too big: 3 routes x ~300 checkpoints at 10 mi is about 900 points before the corridor. A
 single search would hit Open-Meteo's 1,000-location limit and use more than the 600/min limit, and 10,000/day
 would allow about 9 such searches. **Cap: 250 weather points per search** (the adaptive grid above). That is 2
-worst-case searches a minute and about 40 a day before the cache helps. ORS is not the bottleneck: 40/min is 8
-worst-case searches a minute, 2,000/day is 400 a day.
+worst-case searches a minute and about 40 a day before the cache helps. ORS: 40/min is 5 worst-case (8-call) searches a
+minute and 2,000/day is 250 a day; most searches use 3-5 calls, and repeated ends cost none (24 h route cache).
+One visitor at the 6-a-minute limit with 6 new worst-case trips could ask 48 calls in a minute; ORS then answers
+429, which drops those via candidates (or, on the direct call, switches that search to the OSRM fallback).
 
 ## Serving React from Django (planned for the hosting step, not built yet)
 
