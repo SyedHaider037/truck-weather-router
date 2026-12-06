@@ -99,8 +99,8 @@ function RouteMap({ routes, recommendedId, selectedId, heatmap, hourStore }) {
             <CircleMarker
               key={`${route.id}-${selected}-${c.mile}`}
               center={[c.lat, c.lng]}
-              radius={selected ? 7 : 4}
-              pathOptions={{ color: '#fff', weight: 1.5, fillColor: levelColor(c.level), fillOpacity: selected ? 1 : 0.6 }}
+              radius={selected ? 5 : 3} // small enough that the route line shows between dots at a 10 mi interval
+              pathOptions={{ color: '#fff', weight: 1, fillColor: levelColor(c.level), fillOpacity: selected ? 1 : 0.7 }}
             >
               <CheckpointPopup route={route} checkpoint={c} />
             </CircleMarker>
