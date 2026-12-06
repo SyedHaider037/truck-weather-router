@@ -51,6 +51,7 @@ h1 {
 }
 
 .main {
+  position: relative; /* anchors the loading overlay */
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -441,4 +442,21 @@ h1 {
   border: 1px solid #adb5bd; /* a Low square is empty, like its cells */
   border-radius: 2px;
   opacity: 0.65; /* the cells' fill opacity (CELL_OPACITY) */
+}
+
+/* Shown over the map while a search runs */
+.map-loading {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  z-index: 1100; /* above Leaflet's controls (1000) */
+  transform: translateX(-50%);
+  max-width: calc(100% - 24px);
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  font-size: 0.9rem;
+  font-weight: 600;
 }

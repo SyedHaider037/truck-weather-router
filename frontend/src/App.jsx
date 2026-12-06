@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import HeatmapPanel from './components/HeatmapPanel'
 import Notices from './components/Notices'
@@ -18,7 +18,15 @@ export default function App() {
   const [hourStore, setHourStore] = useState(() => createHourStore())
   const [searchCount, setSearchCount] = useState(0) // remounts the slider panel, so its hour resets too
 
+  const resultsRef = useRef(null)
   const routes = result?.routes ?? NO_ROUTES
+
+  // New results land below the form; bring them into view (instantly if the user prefers reduced motion).
+  useEffect(() => {
+    if (!result) return
+    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    resultsRef.current?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' })
+  }, [result])
 
   async function handleSearch(form) {
     setLoading(true)
@@ -46,7 +54,7 @@ export default function App() {
         <SearchForm onSearch={handleSearch} loading={loading} />
         {error && <div className="banner banner-error" role="alert">{error}</div>}
         {result && (
-          <section className="results" aria-label="Routes">
+          <section className="results" aria-label="Routes" ref={resultsRef}>
             <Notices notices={result.summary.notices} />
             <RouteCards
               routes={routes}
@@ -60,7 +68,12 @@ export default function App() {
           <p className="empty">Enter a trip and press Find routes. The map shows each route, its weather checkpoints and a 48-hour risk heatmap.</p>
         )}
       </aside>
-      <main className="main">
+      <main className="main" aria-busy={loading}>
+        {loading && (
+          <div className="map-loading" role="status">
+            Finding routes… can take up to 15 seconds
+          </div>
+        )}
         <RouteMap
           routes={routes}
           recommendedId={result?.summary.recommended_route_id}
