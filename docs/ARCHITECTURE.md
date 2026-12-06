@@ -136,7 +136,7 @@ Errors use the shape `{"error": {"code": "...", "message": "..."}}`.
 | 422 | DEPARTURE_OUT_OF_RANGE | departure in the past, or departure + 48 h (or the trip) runs past the forecast |
 | 502 | UPSTREAM_ERROR | routing or weather service failed |
 | 429 | RATE_LIMITED | more than 6 searches a minute from one visitor (`Retry-After`) |
-| 503 | WEATHER_BUSY | Open-Meteo minute limit hit (`Retry-After: 60`) |
+| 503 | WEATHER_BUSY | Open-Meteo minute, hour or day limit hit; the message says which (`Retry-After: 60`) |
 | 503 | GEOCODER_UNAVAILABLE | no ORS key and the text is not "City, ST" or "lat,lng" |
 | 504 | UPSTREAM_TIMEOUT | routing or weather timed out |
 | 500 | INTERNAL_ERROR | anything unexpected (logged) |

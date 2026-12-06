@@ -47,12 +47,22 @@ def test_a_single_location_comes_back_as_an_object():
         assert list(fetch(CELLS[:1], START, END)) == CELLS[:1]
 
 
-def test_the_minute_limit_is_its_own_error():
+@pytest.mark.parametrize("reason, message", [
+    ("Minutely API request limit exceeded. Please try again in one minute.",
+     "The weather service is busy. Try again in a minute."),
+    ("Hourly API request limit exceeded. Please try again in the next hour.",
+     "The free weather service has reached its limit for now. Try again later."),
+    ("Daily API request limit exceeded. Please try again tomorrow.",
+     "The free weather service has reached its limit for now. Try again later."),
+    (None, "The weather service is busy. Try again in a minute."),  # no reason: assume the minute limit
+])
+def test_a_429_says_honestly_when_to_try_again(reason, message):
     with (
-        mock.patch.object(weather.requests, "post", return_value=reply(429, {"reason": "Minutely API request limit"})),
-        pytest.raises(WeatherBusy),
+        mock.patch.object(weather.requests, "post", return_value=reply(429, {"error": True, "reason": reason})),
+        pytest.raises(WeatherBusy) as caught,
     ):
         fetch(CELLS, START, END)
+    assert str(caught.value) == message
 
 
 @pytest.mark.parametrize("status, error", [(429, WeatherBusy), (400, WeatherError), (502, WeatherError)])

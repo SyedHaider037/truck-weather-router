@@ -23,6 +23,8 @@ OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
 TIMEOUT_SECONDS = 20  # one request for up to 250 points takes a few seconds
 HOUR_FORMAT = "%Y-%m-%dT%H:%M"
 CACHE_SECONDS = 30 * 60
+BUSY_MINUTE = "The weather service is busy. Try again in a minute."
+BUSY_LONGER = "The free weather service has reached its limit for now. Try again later."
 
 Cell = tuple[float, float]  # the cell's centre (lat, lng)
 Hourly = dict[datetime, tuple[float, float, float]]  # UTC hour -> (wind mph, rain in/hr, snow in/hr)
@@ -33,7 +35,7 @@ class WeatherError(RuntimeError):
 
 
 class WeatherBusy(WeatherError):
-    """Open-Meteo's per-minute limit is used up."""
+    """Open-Meteo answered 429: its minute, hour or day limit is used up."""
 
 
 class WeatherTimeout(WeatherError):
@@ -107,8 +109,9 @@ def fetch(cells: list[Cell], start_hour: datetime, end_hour: datetime) -> dict[C
         # Which Open-Meteo limit (minute, hour or day) was hit shows only in this reason; no key is ever sent there.
         logger.warning("Open-Meteo answered HTTP %s for %d points: %s", resp.status_code, len(cells),
                        reason or "no reason given")
-        if resp.status_code == 429:
-            raise WeatherBusy("The weather service's per-minute limit is used up.")
+        if resp.status_code == 429:  # Open-Meteo's reasons: "Minutely ...", "Hourly ..." or "Daily API request limit"
+            longer = any(word in reason.lower() for word in ("hour", "daily"))
+            raise WeatherBusy(BUSY_LONGER if longer else BUSY_MINUTE)
         raise WeatherError(f"Weather service returned HTTP {resp.status_code}: {reason or 'no reason given'}.")
     locations = body if isinstance(body, list) else [body]  # one location comes back as a plain object
     if len(locations) != len(cells):

@@ -110,9 +110,8 @@ def search_view(request: Request) -> Response:
         logger.warning("ORS_API_KEY is not set; free-text locations cannot be geocoded.")
         return error(status.HTTP_503_SERVICE_UNAVAILABLE, "GEOCODER_UNAVAILABLE",
                      'This server has no geocoder key. Write locations as "City, ST" or "lat,lng".')
-    except WeatherBusy:
-        return error(status.HTTP_503_SERVICE_UNAVAILABLE, "WEATHER_BUSY",
-                     "The weather service is busy. Try again in a minute.", **{"Retry-After": "60"})
+    except WeatherBusy as exc:  # the message says whether Open-Meteo's minute or hour/day limit was hit
+        return error(status.HTTP_503_SERVICE_UNAVAILABLE, "WEATHER_BUSY", str(exc), **{"Retry-After": "60"})
     except (RoutingError, WeatherError) as exc:
         logger.warning("Upstream service failed: %s", exc)  # never contains the key: it is only sent as a header
         return error(status.HTTP_502_BAD_GATEWAY, "UPSTREAM_ERROR",

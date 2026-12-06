@@ -116,6 +116,13 @@ def test_weather_busy_says_when_to_retry():
         assert post(body())["Retry-After"] == "60"
 
 
+def test_weather_busy_passes_on_which_limit_was_hit():
+    message = "The free weather service has reached its limit for now. Try again later."
+    with mock.patch.object(views, "search", side_effect=WeatherBusy(message)):
+        response = post(body())
+    assert response.status_code == 503 and response.json()["error"] == {"code": "WEATHER_BUSY", "message": message}
+
+
 def test_only_post_is_allowed():
     response = APIClient().get(URL)
     assert response.status_code == 405 and response.json()["error"]["code"] == "METHOD_NOT_ALLOWED"
