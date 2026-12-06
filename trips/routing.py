@@ -1,7 +1,7 @@
 """
 OpenRouteService (api.heigit.org) client for truck routes (driving-hgv) and geocoding, and the choice of up to
 3 distinct routes: ORS native alternatives when the direct route is 100 km or less, otherwise the direct route
-plus one route through a via point on each side of it.
+plus one route through a via point on each side of it. When ORS is down, the public OSRM demo server answers.
 """
 
 from __future__ import annotations
@@ -32,6 +32,13 @@ VIA_FRACTIONS = (0.10, 0.05)  # via offset as a share of the direct route length
 MAX_DETOUR = 1.4  # a candidate longer than 1.4x the direct route is a silly detour
 MAX_OVERLAP = 0.9  # a candidate with more than 90 % of its points within 1 km of a kept route is the same road
 DIRECT, ALTERNATIVE = "Direct", "Alternative"
+
+# Fallback for routing only, when there is no ORS key or ORS times out, is over quota or fails with a 5xx. It is the
+# public OSRM demo server: a car profile, no uptime promise, fair use only (about 1 request a second).
+OSRM_ROUTE_URL = "https://router.project-osrm.org/route/v1/driving"
+OSRM_NO_ROUTE_CODES = {"NoRoute", "NoSegment"}
+PROVIDER_OSRM = "osrm-demo"
+OSRM_NOTICE = "Fallback router: car route, may have fewer than 3 routes."
 
 
 class RoutingError(RuntimeError):
@@ -104,6 +111,8 @@ def send(method: str, url: str, what: str, *, auth: bool = True, **kwargs) -> di
         code = error.get("code") if isinstance(error, dict) else None
         if url == DIRECTIONS_URL and (resp.status_code == 404 or code in NO_ROUTE_CODES):
             raise NoRoute("No truck route between these locations.", status=resp.status_code, code=code)
+        if url.startswith(OSRM_ROUTE_URL) and isinstance(body, dict) and body.get("code") in OSRM_NO_ROUTE_CODES:
+            raise NoRoute("No route between these locations.", status=resp.status_code)
         raise RoutingError(f"{what} returned HTTP {resp.status_code}.", status=resp.status_code, code=code)
     if not isinstance(body, dict):
         raise RoutingError(f"{what} returned invalid JSON.")
@@ -161,8 +170,41 @@ class RouteSet:
 
 def find_routes(start: Location, finish: Location) -> RouteSet:
     """Up to 3 distinct truck routes. Fewer are returned (with a notice) rather than a made-up one."""
-    routes = _distinct(_ors_candidates(start.point, finish.point))
-    return RouteSet(routes=_numbered(routes), provider=PROVIDER_ORS, notices=_count_notice(routes))
+    provider, notices = PROVIDER_ORS, []
+    try:
+        candidates = _ors_candidates(start.point, finish.point)
+    except RoutingError as exc:
+        if not _ors_down(exc):
+            raise
+        provider, notices = PROVIDER_OSRM, [OSRM_NOTICE]
+        candidates = osrm_routes(start.point, finish.point)
+    routes = _distinct(candidates)
+    return RouteSet(routes=_numbered(routes), provider=provider, notices=_count_notice(routes) + notices)
+
+
+def _ors_down(exc: RoutingError) -> bool:
+    """No key, a timeout, no answer, over quota (429) or a 5xx. "No route" and other 4xx are real answers."""
+    return not isinstance(exc, NoRoute) and (exc.status is None or exc.status == 429 or exc.status >= 500)
+
+
+def osrm_routes(a: Point, b: Point) -> list[Route]:
+    """Car routes from the OSRM demo server: one call, the fastest first, then up to 2 alternatives."""
+    url = f"{OSRM_ROUTE_URL}/{a[1]},{a[0]};{b[1]},{b[0]}"
+    body = send("GET", url, "OSRM route", auth=False,
+                params={"alternatives": 3, "overview": "full", "geometries": "polyline"})
+    if body.get("code") != "Ok":
+        raise RoutingError(f"OSRM route answered {body.get('code')!r}.")
+    try:
+        routes = [
+            _route(r["geometry"], r["distance"], r["duration"], label=DIRECT if i == 0 else ALTERNATIVE,
+                   provider=PROVIDER_OSRM)
+            for i, r in enumerate(body["routes"])
+        ]
+    except (KeyError, IndexError, TypeError, ValueError) as exc:
+        raise RoutingError("OSRM response is missing the route.") from exc
+    if not routes:
+        raise RoutingError("OSRM response has no route.")
+    return routes
 
 
 def _ors_candidates(a: Point, b: Point) -> list[Route]:
