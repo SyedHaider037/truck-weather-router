@@ -37,7 +37,7 @@ export default function SearchForm({ onSearch, loading }) {
       </label>
       <label>
         Load weight (lb)
-        <input type="number" value={form.loadLb} onChange={set('loadLb')} required min={1} max={80000} step={500} />
+        <input type="number" value={form.loadLb} onChange={set('loadLb')} required min={1} max={80000} step={1} />
       </label>
       <fieldset className="interval">
         <legend>Check the weather every</legend>
