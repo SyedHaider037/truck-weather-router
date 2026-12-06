@@ -1,13 +1,17 @@
-"""OpenRouteService (api.heigit.org) client for truck routes (driving-hgv) and geocoding."""
+"""
+OpenRouteService (api.heigit.org) client for truck routes (driving-hgv) and geocoding, and the choice of up to
+3 distinct routes: ORS native alternatives when the direct route is 100 km or less, otherwise the direct route
+plus one route through a via point on each side of it.
+"""
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import requests
 from django.conf import settings
 
-from .geo import Point, decode_polyline
+from .geo import Point, decode_polyline, haversine_miles, overlap_share, side_label, via_point
 
 ORS_API_BASE = "https://api.heigit.org"
 GEOCODE_URL = f"{ORS_API_BASE}/pelias/v1/search"
@@ -22,6 +26,12 @@ END_RADIUS_METERS = 5_000  # town centres can sit a few km from a truck road
 VIA_RADIUS_METERS = 25_000  # a via point is only a nudge: snap it to whatever road is near
 ALTERNATIVES = {"target_count": 3, "weight_factor": 1.4, "share_factor": 0.6}
 PROVIDER_ORS = "openrouteservice"
+
+NATIVE_LIMIT_MILES = 100_000 / METERS_PER_MILE  # ORS gives native alternatives only up to 100 km
+VIA_FRACTIONS = (0.10, 0.05)  # via offset as a share of the direct route length; the second is the one retry
+MAX_DETOUR = 1.4  # a candidate longer than 1.4x the direct route is a silly detour
+MAX_OVERLAP = 0.9  # a candidate with more than 90 % of its points within 1 km of a kept route is the same road
+DIRECT, ALTERNATIVE = "Direct", "Alternative"
 
 
 class RoutingError(RuntimeError):
@@ -140,3 +150,68 @@ def _route(geometry: str, meters, seconds, **kwargs) -> Route:
         geometry=geometry, distance_miles=float(meters) / METERS_PER_MILE, duration_hours=float(seconds) / 3600,
         points=points, **kwargs,
     )
+
+
+@dataclass(frozen=True)
+class RouteSet:
+    routes: list[Route]  # the direct route first
+    provider: str
+    notices: list[str]
+
+
+def find_routes(start: Location, finish: Location) -> RouteSet:
+    """Up to 3 distinct truck routes. Fewer are returned (with a notice) rather than a made-up one."""
+    routes = _distinct(_ors_candidates(start.point, finish.point))
+    return RouteSet(routes=_numbered(routes), provider=PROVIDER_ORS, notices=_count_notice(routes))
+
+
+def _ors_candidates(a: Point, b: Point) -> list[Route]:
+    direct = None
+    if haversine_miles(a, b) <= NATIVE_LIMIT_MILES:  # the straight line only saves a refused call on long trips
+        try:
+            native = ors_routes([a, b], alternatives=True)
+        except NoRoute as exc:
+            if exc.code != 2004:  # 2004 here: ORS thinks the route is over 100 km, so use via points instead
+                raise
+        else:
+            if native[0].distance_miles <= NATIVE_LIMIT_MILES:
+                return [replace(r, label=DIRECT if i == 0 else ALTERNATIVE) for i, r in enumerate(native)]
+            direct = native[0]  # over 100 km by road: keep it as the direct route, add via routes
+    if direct is None:
+        direct = ors_routes([a, b])[0]
+    return [direct] + [route for side in (1, -1) if (route := _via_route(a, b, direct, side))]
+
+
+def _via_route(a: Point, b: Point, direct: Route, side: int) -> Route | None:
+    """The route through a via point at 10 % of the direct length off the midpoint, or 5 % if ORS fails at 10 %."""
+    for fraction in VIA_FRACTIONS:
+        via = via_point(a, b, fraction * direct.distance_miles, side)
+        try:
+            route = ors_routes([a, via, b])[0]
+        except RoutingError:
+            continue
+        return replace(route, label=side_label(a, b, via))
+    return None
+
+
+def _distinct(candidates: list[Route]) -> list[Route]:
+    direct, kept = candidates[0], candidates[:1]
+    for route in candidates[1:]:
+        if route.distance_miles > MAX_DETOUR * direct.distance_miles:
+            continue
+        if any(overlap_share(route.points, k.points) > MAX_OVERLAP for k in kept):
+            continue
+        kept.append(route)
+    return kept[:3]
+
+
+def _numbered(routes: list[Route]) -> list[Route]:
+    """Native alternatives are numbered after filtering, so the labels have no gaps."""
+    numbers = iter(range(1, len(routes)))
+    return [replace(r, label=f"{ALTERNATIVE} {next(numbers)}") if r.label == ALTERNATIVE else r for r in routes]
+
+
+def _count_notice(routes: list[Route]) -> list[str]:
+    if len(routes) >= 3:
+        return []
+    return [f"Only {len(routes)} distinct route{'s' if len(routes) != 1 else ''} found."]
