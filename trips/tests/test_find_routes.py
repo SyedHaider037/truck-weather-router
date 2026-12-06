@@ -63,6 +63,19 @@ def test_ors_refusing_alternatives_switches_to_via_points():
     assert len(result.routes) == 3
 
 
+def test_a_refused_alternatives_call_counts_toward_the_call_cap():
+    def ors(points, alternatives=False):
+        if alternatives:
+            raise NoRoute("limit", status=400, code=2004)
+        if len(points) == 3:
+            raise RoutingError("cannot snap", status=404)
+        return straight(points)
+
+    with mock.patch.object(routing, "ors_routes", side_effect=ors) as calls:
+        find_routes(NEAR_A, NEAR_B)
+    assert calls.call_count == routing.MAX_ORS_CALLS
+
+
 def test_other_no_route_answers_are_not_retried():
     with (
         mock.patch.object(routing, "ors_routes", side_effect=NoRoute("none", code=2009)) as ors,

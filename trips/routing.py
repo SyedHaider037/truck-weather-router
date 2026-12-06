@@ -250,8 +250,9 @@ def osrm_routes(a: Point, b: Point) -> list[Route]:
 
 
 def _ors_candidates(a: Point, b: Point) -> list[Route]:
-    direct = None
+    direct, calls = None, 0
     if haversine_miles(a, b) <= NATIVE_LIMIT_MILES:  # the straight line only saves a refused call on long trips
+        calls += 1  # the alternatives call counts toward the cap, refused or not
         try:
             native = ors_routes([a, b], alternatives=True)
         except NoRoute as exc:
@@ -261,7 +262,6 @@ def _ors_candidates(a: Point, b: Point) -> list[Route]:
             if native[0].distance_miles <= NATIVE_LIMIT_MILES:
                 return [replace(r, label=DIRECT if i == 0 else ALTERNATIVE) for i, r in enumerate(native)]
             direct = native[0]  # over 100 km by road: keep it as the direct route, add via routes
-    calls = 1 if direct else 0  # the alternatives call
     if direct is None:
         direct = ors_routes([a, b])[0]
         calls += 1
@@ -273,8 +273,7 @@ def _via_routes(a: Point, b: Point, direct: Route, budget: int) -> list[Route]:
     Up to 2 routes through via points left and right of the straight line, tried in VIA_TRIES order within
     `budget` ORS calls. Each wave asks two via points in parallel: the next one for each side still without a
     route, else that side's next two. Answers are judged in that order, so the result does not depend on which
-    call returns first. A route is kept only if it passes the same
-    rules as before: at most 1.4x the direct length, at most 5 % doubled back, at most 90 % on a kept road.
+    call returns first. A route is kept only if it passes the same rules as before: at most 1.4x the direct length, at most 5 % doubled back, at most 90 % on a kept road.
     """
     kept, sides_done = [direct], set()
     tries = [(side, along, share) for along, share in VIA_TRIES for side in (1, -1)]
