@@ -180,16 +180,23 @@ minute and 2,000/day is 250 a day; most searches use 3-5 calls, and repeated end
 One visitor at the 6-a-minute limit with 6 new worst-case trips could ask 48 calls in a minute; ORS then answers
 429, which drops those via candidates (or, on the direct call, switches that search to the OSRM fallback).
 
-## Serving React from Django (planned for the hosting step, not built yet)
+## Serving React from Django (prepared for hosting, not deployed)
 
-- Vite builds with `base: "/static/"` into `frontend/dist`. `STATICFILES_DIRS` includes `frontend/dist`, and
-  WhiteNoise serves `/static/` after `collectstatic`.
-- `GET /` returns `frontend/dist/index.html`. `/api/...` is the API.
+- `npm run build` builds with `base: "/static/"` into `frontend/dist` (the dev server stays at `/`).
+  `STATICFILES_DIRS` includes `frontend/dist` once it exists, `collectstatic` copies it to `staticfiles/`, and
+  WhiteNoise serves `/static/` from there (gzipped copies made at collect time).
+- `GET /` returns `frontend/dist/index.html` (`config/views.py`; 404 with a hint if the frontend is not built).
+  `/api/...` is the API.
 - Local development: `npm run dev` with a Vite proxy from `/api` to `127.0.0.1:8000`.
 - Render (one web service, no Docker): build `pip install -r requirements.txt && npm ci --prefix frontend &&
   npm run build --prefix frontend && python manage.py collectstatic --noinput`; start
-  `gunicorn config.wsgi --workers 1 --threads 4`. Whether Render's Python runtime has Node is checked in the hosting
-  step.
+  `gunicorn config.wsgi --workers 1 --threads 4 --bind 0.0.0.0:$PORT`. Render's native Python runtime includes
+  Node; check the build log on the first deploy.
+- `ALLOWED_HOSTS` is `DJANGO_ALLOWED_HOSTS` plus `RENDER_EXTERNAL_HOSTNAME` (Render sets it to the app's
+  `*.onrender.com` name). `DJANGO_DEBUG` is off unless set.
+- Checked locally on Windows, where gunicorn cannot run (it needs `fcntl`): the same `config.wsgi` app under
+  Python's WSGI server with `DJANGO_DEBUG=false` returned the index on `/`, the built JS gzipped, 404 for a
+  missing asset and 400 for an unknown host.
 
 ## Frontend
 
@@ -213,7 +220,7 @@ The levels for all 49 hours arrive with the search, so nothing is fetched while 
 ## Environment variables (names only)
 
 Backend: `DJANGO_SECRET_KEY`, `DJANGO_DEBUG`, `DJANGO_ALLOWED_HOSTS`, `ORS_API_KEY`, `ORS_TIMEOUT_SECONDS`.
-Render also sets `PYTHON_VERSION` and `NODE_VERSION`. Frontend: none (same origin).
+Render: set `PYTHON_VERSION` and `NODE_VERSION`; Render itself sets `RENDER_EXTERNAL_HOSTNAME` and `PORT`. Frontend: none (same origin).
 
 ## Known limits
 

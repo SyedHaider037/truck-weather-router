@@ -10,3 +10,4 @@ from config.settings import *
 DEBUG = False
 ORS_API_KEY = ""
 ORS_TIMEOUT_SECONDS = 15
+STATIC_ROOT = None  # no collected build in tests (the serving test collects into its own folder)

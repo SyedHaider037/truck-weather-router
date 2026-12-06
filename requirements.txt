@@ -3,6 +3,8 @@ Django==6.1.4
 djangorestframework==3.18.3
 requests==2.34.2
 python-dotenv==1.2.4
+whitenoise==6.12.0
+gunicorn==27.0.1
 
 # Their dependencies, pinned so every install is the same
 asgiref==3.13.0

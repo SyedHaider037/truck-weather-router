@@ -60,3 +60,10 @@ def test_allowed_hosts_are_read_from_the_environment(monkeypatch):
     monkeypatch.setenv("DJANGO_SECRET_KEY", "x")
     monkeypatch.setenv("DJANGO_ALLOWED_HOSTS", " example.com , localhost ")
     assert load_settings()["ALLOWED_HOSTS"] == ["example.com", "localhost"]
+
+
+def test_the_render_host_name_is_allowed(monkeypatch):
+    monkeypatch.setenv("DJANGO_SECRET_KEY", "x")
+    monkeypatch.setenv("DJANGO_ALLOWED_HOSTS", "localhost")
+    monkeypatch.setenv("RENDER_EXTERNAL_HOSTNAME", "truck-weather.onrender.com")
+    assert load_settings()["ALLOWED_HOSTS"] == ["localhost", "truck-weather.onrender.com"]

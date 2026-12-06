@@ -43,6 +43,8 @@ if not SECRET_KEY:
     SECRET_KEY = "django-insecure-local-debug-only"
 
 ALLOWED_HOSTS = [h.strip() for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if h.strip()]
+if render_host := os.environ.get("RENDER_EXTERNAL_HOSTNAME", "").strip():  # Render sets it: the app's .onrender.com name
+    ALLOWED_HOSTS.append(render_host)
 
 # OpenRouteService. A missing key fails only the requests that need it (routing falls back to OSRM), not startup.
 ORS_API_KEY = os.environ.get("ORS_API_KEY", "")
@@ -50,16 +52,29 @@ ORS_TIMEOUT_SECONDS = env_positive_float("ORS_TIMEOUT_SECONDS", 15)
 
 # No admin, auth, sessions or models: the API is stateless.
 INSTALLED_APPS = [
+    "django.contrib.staticfiles",
     "rest_framework",
     "trips",
 ]
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",  # the built React app under /static/
     "django.middleware.gzip.GZipMiddleware",  # Chicago to Dallas at 10 mi: 152 KB -> 67 KB
     "django.middleware.common.CommonMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
+
+# The built React app (npm run build in frontend/). GET / returns its index.html; collectstatic copies its files to
+# STATIC_ROOT, where WhiteNoise serves them. A fresh clone has no build yet, so the folder is only added once it exists.
+FRONTEND_DIST = BASE_DIR / "frontend" / "dist"
+STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
+STATICFILES_DIRS = [FRONTEND_DIST] if FRONTEND_DIST.is_dir() else []
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
+}
 
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"
