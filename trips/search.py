@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
-from . import routing
+from . import heatmap, routing
 from .checkpoints import Checkpoint, place_checkpoints
 from .geo import haversine_miles
 from .places import resolve
@@ -12,7 +12,7 @@ from .recommend import rank, route_risk, warnings
 from .risk import classify
 from .weather import cell_of, corridor_cells, get_weather
 
-HEATMAP_HOURS = 48
+HEATMAP_HOURS = heatmap.HOURS
 FORECAST_DAYS = 16
 
 
@@ -75,6 +75,12 @@ def search(origin: str, destination: str, departure: datetime, load_lb: float, i
             "route_provider": found.provider,
         },
         "routes": routes,
+        "heatmap": {
+            "grid_step_deg": step,
+            "start_hour_utc": utc_text(start_hour),
+            "cells": [list(cell) for cell in cells],
+            "levels": heatmap.levels(cells, weather, start_hour, load_lb),
+        },
     }
 
 
