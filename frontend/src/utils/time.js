@@ -9,3 +9,17 @@ export function defaultDeparture(now = new Date()) {
   next.setHours(next.getHours() + 1)
   return `${next.getFullYear()}-${pad(next.getMonth() + 1)}-${pad(next.getDate())}T${pad(next.getHours())}:00`
 }
+
+// "Tue, Dec 8, 12:00 CST" in the browser's time zone (or `timeZone`).
+export function formatLocal(iso, timeZone) {
+  return new Intl.DateTimeFormat('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+    timeZoneName: 'short',
+    timeZone,
+  }).format(new Date(iso))
+}
